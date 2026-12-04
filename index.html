@@ -569,8 +569,11 @@
 
               <div class="card">
                 <div class="card-hd">
-                  <div class="card-title">Top Monedas (Realizado)</div>
-                  <span class="mono muted" style="font-size:10px;" id="hy-ls-summary">—</span>
+                  <div class="card-title">Rendimiento por Grupo</div>
+                  <div class="pills" id="hy-brk-pills">
+                    <button class="pill active" data-hybrk="strats">Estrategias</button>
+                    <button class="pill" data-hybrk="coins">Monedas</button>
+                  </div>
                 </div>
                 <div id="hy-coins-bars"></div>
               </div>
@@ -743,10 +746,17 @@
         <div class="card">
           <div class="hist-controls">
             <input id="hi-search" class="search-in" type="text" placeholder="Buscar símbolo..." />
-            <div class="pills" id="hi-res-pills">
-              <button class="pill active" data-res="all">Todos</button>
-              <button class="pill" data-res="win">Ganadores</button>
-              <button class="pill" data-res="loss">Perdedores</button>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <div class="pills" id="hi-strat-pills" style="display:none;">
+                <button class="pill active" data-st="all">Todas</button>
+                <button class="pill" data-st="V2 4H">V2 4H</button>
+                <button class="pill" data-st="Wick 15m">Wick 15m</button>
+              </div>
+              <div class="pills" id="hi-res-pills">
+                <button class="pill active" data-res="all">Todos</button>
+                <button class="pill" data-res="win">Ganadores</button>
+                <button class="pill" data-res="loss">Perdedores</button>
+              </div>
             </div>
           </div>
           <div class="tbl-wrap">
@@ -836,8 +846,10 @@
   let eqRange = "month";
   let pmEqRange = "30";
   let hlBrkMode = "coins";
+  let hyBrkMode = "strats";
   let ordScope = "sym";
   let histResFilter = "all";
+  let histStratFilter = "all";
   let histQuery = "";
   let indEnabled = true;
 
@@ -1386,10 +1398,9 @@
 
     renderCal("hy-cal", "hy-cal-wl", closed, "ts", "pnl");
 
-    document.getElementById("hy-ls-summary").textContent = `L ${fmtUsd(st.long_pnl || 0, true)} · S ${fmtUsd(st.short_pnl || 0, true)}`;
     const cMap = {};
     for (const t of closed) {
-      const k = (t.symbol || "").replace("USDT", "");
+      const k = hyBrkMode === "strats" ? (t.strategy || "V2 4H") : (t.symbol || "").replace("USDT", "");
       if (!cMap[k]) cMap[k] = { name: k, pnl: 0, n: 0 };
       cMap[k].pnl += t.pnl || 0; cMap[k].n += 1;
     }
@@ -1786,11 +1797,15 @@
   // ================= HISTORY (STRICTLY ACTIVE ACCOUNT) =================
   function renderHistory() {
     const q = histQuery.trim().toLowerCase();
+    const stBar = document.getElementById("hi-strat-pills");
+    if (stBar) stBar.style.display = (activeAccount === "hyro" || activeAccount === "hl") ? "inline-flex" : "none";
+
     const rows = activeAccount === "poly"
       ? (STATE.poly.closed || []).map(p => ({
           ts: toMs(p.last_event_at),
           sym: shortPolyTitle(p.title),
           side: String(p.outcome || "").toUpperCase(),
+          strat: "Polymarket",
           col4: `${(Number(p.avg_price || 0) * 100).toFixed(1)}c -> ${(Number(p.current_price || 0) * 100).toFixed(1)}c`,
           col5: `${Number(p.percent_realized_pnl || 0).toFixed(1)}%`,
           pnl: Number(p.realized_pnl || 0),
@@ -1798,15 +1813,18 @@
       : activeAccount === "hyro"
         ? (STATE.hyro?.closed_trades || []).map(t => ({
             ts: t.ts, sym: (t.symbol || "").replace("USDT", ""), side: t.side,
-            col4: String(t.qty), col5: `${fmtPx(t.entry_px)} -> ${fmtPx(t.exit_px)}`, pnl: t.pnl || 0,
+            strat: t.strategy || "V2 4H",
+            col4: t.strategy || "V2 4H", col5: `${fmtPx(t.entry_px)} -> ${fmtPx(t.exit_px)}`, pnl: t.pnl || 0,
           }))
         : groupClosedTrades(STATE.fills).map(g => ({
             ts: g.time, sym: g.coin, side: g.side,
+            strat: g.strat,
             col4: `${g.strat} · ${fmtHold(g.holdMin)}`, col5: `${fmtPx(g.exitPx)} (${fmtUsd(g.ntl)})`, pnl: g.netPnl,
           }));
 
     const filt = rows.filter(r => {
       if (q && !r.sym.toLowerCase().includes(q)) return false;
+      if (activeAccount !== "poly" && histStratFilter !== "all" && r.strat !== histStratFilter) return false;
       if (histResFilter === "win" && r.pnl <= 0) return false;
       if (histResFilter === "loss" && r.pnl > 0) return false;
       return true;
@@ -1825,7 +1843,7 @@
     document.getElementById("hi-thead").innerHTML = activeAccount === "poly"
       ? `<tr><th>Fecha</th><th>Mercado</th><th>Lado</th><th class="num-r">Entry -> Exit</th><th class="num-r">Ret %</th><th class="num-r">PnL Neto</th></tr>`
       : activeAccount === "hyro"
-        ? `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th class="num-r">Qty</th><th class="num-r">Entry -> Exit</th><th class="num-r">PnL Neto</th></tr>`
+        ? `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th>Estrategia</th><th class="num-r">Entry -> Exit</th><th class="num-r">PnL Neto</th></tr>`
         : `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th>Estrategia</th><th class="num-r">Salida (Nocional)</th><th class="num-r">PnL Neto</th></tr>`;
 
     document.getElementById("hi-tbody").innerHTML = filt.length ? filt.slice(0, 100).map(r => {
@@ -1986,6 +2004,10 @@
     document.querySelectorAll("#hl-brk-pills .pill").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); hlBrkMode = b.dataset.brk; renderHlOverview();
   }));
+  document.querySelectorAll("#hy-brk-pills .pill").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#hy-brk-pills .pill").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); hyBrkMode = b.dataset.hybrk; renderHyroOverview();
+  }));
   document.querySelectorAll("#ch-tf-bar [data-tf]").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#ch-tf-bar [data-tf]").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); curTf = b.dataset.tf; loadChart();
@@ -2003,6 +2025,10 @@
     b.classList.add("active"); ordScope = b.dataset.os; renderChartSide();
   }));
   document.getElementById("hi-search").addEventListener("input", (e) => { histQuery = e.target.value; renderHistory(); });
+  document.querySelectorAll("#hi-strat-pills .pill").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#hi-strat-pills .pill").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); histStratFilter = b.dataset.st; renderHistory();
+  }));
   document.querySelectorAll("#hi-res-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hi-res-pills .pill").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); histResFilter = b.dataset.res; renderHistory();
