@@ -595,22 +595,36 @@
 
           <div id="poly-body">
             <div class="kpi-grid">
-              <div class="card"><div class="card-title">Valor Abierto</div><div class="kpi-num" id="pm-k-val">$—</div><div class="kpi-sub" id="pm-k-cost">Costo: —</div></div>
+              <div class="card"><div class="card-title">Equity Polymarket</div><div class="kpi-num" id="pm-k-eq">$—</div><div class="kpi-sub" id="pm-k-break">Cash — · Abierto —</div></div>
               <div class="card"><div class="card-title">Flotante Live</div><div class="kpi-num" id="pm-k-upnl">$—</div><div class="kpi-sub" id="pm-k-open-cnt">0 contratos</div></div>
-              <div class="card"><div class="card-title">Realizado</div><div class="kpi-num" id="pm-k-real">$—</div><div class="kpi-sub" id="pm-k-wr">WR — · PF —</div></div>
+              <div class="card"><div class="card-title">PnL Realizado</div><div class="kpi-num" id="pm-k-real">$—</div><div class="kpi-sub" id="pm-k-wr">WR — · PF —</div></div>
               <div class="card"><div class="card-title">Redeemable</div><div class="kpi-num" id="pm-k-red">$0.00</div><div class="kpi-sub" id="pm-k-closed-cnt">0 cerrados</div></div>
             </div>
 
-            <div class="card" style="margin-bottom:14px;">
-              <div class="card-hd">
-                <div class="card-title">Posiciones Abiertas Polymarket</div>
-                <a id="pm-profile-link" href="#" target="_blank" rel="noopener" class="mono sub" style="font-size:10px; text-decoration:none;">Perfil Polymarket</a>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">Evolución de Capital</div>
+                  <div class="pills" id="pm-eq-pills">
+                    <button class="pill" data-pmeq="7">7D</button>
+                    <button class="pill active" data-pmeq="30">30D</button>
+                    <button class="pill" data-pmeq="all">ALL</button>
+                  </div>
+                </div>
+                <div id="pm-eq-chart" style="width:100%; height:230px;"></div>
               </div>
-              <div class="tbl-wrap">
-                <table>
-                  <thead><tr><th>Mercado</th><th>Lado</th><th class="num-r">Entry -> Act</th><th class="num-r">Valor</th><th class="num-r">uPnL</th><th class="num-r">Vence</th></tr></thead>
-                  <tbody id="pm-pos-body"><tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr></tbody>
-                </table>
+
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">Posiciones Abiertas</div>
+                  <a id="pm-profile-link" href="#" target="_blank" rel="noopener" class="mono sub" style="font-size:10px; text-decoration:none;">Ver perfil -></a>
+                </div>
+                <div class="tbl-wrap">
+                  <table>
+                    <thead><tr><th>Contrato</th><th>Lado</th><th class="num-r">Precio</th><th class="num-r">Valor</th><th class="num-r">uPnL</th></tr></thead>
+                    <tbody id="pm-pos-body"><tr><td colspan="5" class="muted">Sin posiciones abiertas</td></tr></tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -818,6 +832,7 @@
   let activeAccount = "hl"; // "hl" | "hyro"
   let activeTab = "overview"; // "overview" | "charts" | "history"
   let eqRange = "month";
+  let pmEqRange = "30";
   let hlBrkMode = "coins";
   let ordScope = "sym";
   let histResFilter = "all";
@@ -828,12 +843,13 @@
     hlEquity: 0, perpEq: 0, xyzEq: 0, spotUsdc: 0, spotFree: 0, isUnified: false,
     positions: [], orders: [], fills: [], portfolio: {}, mids: {},
     hyro: null,
-    poly: { open: [], closed: [], activity: [] },
+    poly: { cash: 0, open: [], closed: [], activity: [] },
   };
 
   let curSymByAcct = { hl: null, hyro: null };
   let curTf = "1h";
   let eqChart = null, eqSeries = null;
+  let pmEqChart = null, pmEqSeries = null;
   let cChart = null, cSeries = null, vSeries = null;
   let priceLines = [], indSeries = [], lastBars = [];
   let chartReqId = 0, pollTimer = null;
@@ -1053,14 +1069,28 @@
       if (CFG.polyAddr && CFG.polyAddr.startsWith("0x")) {
         const pu = CFG.polyAddr.trim();
         const pmGet = (path) => fetch(`https://data-api.polymarket.com/v2/${path}`).then(r => r.ok ? r.json() : null).catch(() => null);
-        const [pmOpen, pmClosed, pmAct] = await Promise.all([
+        const fetchPusd = async () => {
+          try {
+            const pad = pu.slice(2).toLowerCase().padStart(64, "0");
+            const r = await fetch("https://polygon-bor-rpc.publicnode.com", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb", data: "0x70a08231" + pad }, "latest"] }),
+            });
+            const j = await r.json();
+            return j?.result && j.result !== "0x" ? parseInt(j.result, 16) / 1e6 : null;
+          } catch (_) { return null; }
+        };
+        const [pmOpen, pmClosed, pmAct, pmCash] = await Promise.all([
           pmGet(`positions?user=${pu}&status=OPEN&limit=100`),
           pmGet(`positions?user=${pu}&status=CLOSED&limit=100`),
           pmGet(`activity?user=${pu}&limit=60`),
+          fetchPusd(),
         ]);
         if (pmOpen?.data) STATE.poly.open = pmOpen.data;
         if (pmClosed?.data) STATE.poly.closed = pmClosed.data;
         if (pmAct?.data) STATE.poly.activity = pmAct.data;
+        if (pmCash !== null) STATE.poly.cash = pmCash;
       }
 
       document.getElementById("sync-status").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -1367,6 +1397,65 @@
     return "OTRO";
   }
 
+  function shortPolyTitle(title) {
+    const t = String(title || "");
+    const asset = polyAssetOf(t);
+    const strike = t.match(/\$[\d,]+(?:\.\d+)?/)?.[0] || "";
+    const verb = /dip/i.test(t) ? "dip" : /reach|hit/i.test(t) ? "hit" : /above/i.test(t) ? ">" : /below/i.test(t) ? "<" : /between/i.test(t) ? "rng" : "";
+    if (asset !== "OTRO" && strike) return `${asset} ${verb} ${strike}`.trim();
+    return t.length > 28 ? t.slice(0, 28) + "..." : (t || "—");
+  }
+
+  function renderPolyEqChart(totalEq, openUpnl, closed) {
+    const el = document.getElementById("pm-eq-chart");
+    if (!el || el.clientWidth < 10) return;
+    if (!pmEqChart) {
+      pmEqChart = LightweightCharts.createChart(el, {
+        layout: { background: { color: "transparent" }, textColor: "#6B7487", fontFamily: "JetBrains Mono", fontSize: 10 },
+        grid: { vertLines: { color: "rgba(35,41,56,0.35)" }, horzLines: { color: "rgba(35,41,56,0.35)" } },
+        rightPriceScale: { borderColor: "#232938" },
+        timeScale: { borderColor: "#232938", timeVisible: true },
+        autoSize: true,
+      });
+      pmEqSeries = pmEqChart.addAreaSeries({
+        lineColor: "#10D982", topColor: "rgba(16,217,130,0.22)", bottomColor: "rgba(16,217,130,0.0)", lineWidth: 2,
+      });
+    }
+    const chron = [...closed]
+      .filter(p => p.last_event_at)
+      .map(p => ({ ts: Math.floor(Date.parse(p.last_event_at) / 1000), pnl: Number(p.realized_pnl || 0) }))
+      .sort((a, b) => a.ts - b.ts);
+    const totReal = chron.reduce((a, x) => a + x.pnl, 0);
+    const baseEq = Math.max(0, totalEq - openUpnl - totReal);
+    const pts = [];
+    let running = baseEq;
+    if (chron.length) {
+      pts.push({ time: chron[0].ts - 3600, value: Number(baseEq.toFixed(2)) });
+      for (const c of chron) {
+        running += c.pnl;
+        const last = pts[pts.length - 1];
+        if (last && last.time === c.ts) last.value = Number(running.toFixed(2));
+        else pts.push({ time: c.ts, value: Number(running.toFixed(2)) });
+      }
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!pts.length || pts[pts.length - 1].time < nowSec) {
+      pts.push({ time: nowSec, value: Number(totalEq.toFixed(2)) });
+    }
+    const cutoff = pmEqRange === "all" ? 0 : (nowSec - Number(pmEqRange) * 86400);
+    const filt = cutoff > 0 ? pts.filter(p => p.time >= cutoff) : pts;
+    const usePts = filt.length >= 2 ? filt : pts;
+    if (usePts.length) {
+      const up = usePts[usePts.length - 1].value >= usePts[0].value;
+      pmEqSeries.applyOptions({
+        lineColor: up ? "#10D982" : "#F04452",
+        topColor: up ? "rgba(16,217,130,0.20)" : "rgba(240,68,82,0.20)",
+      });
+      pmEqSeries.setData(usePts);
+      pmEqChart.timeScale().fitContent();
+    }
+  }
+
   function renderPolyOverview() {
     if (!CFG?.polyAddr || !CFG.polyAddr.startsWith("0x")) {
       document.getElementById("seg-poly-eq").textContent = "—";
@@ -1378,11 +1467,13 @@
     document.getElementById("poly-body").style.display = "block";
     document.getElementById("pm-profile-link").href = `https://polymarket.com/profile/${CFG.polyAddr}`;
 
+    const cash = Number(STATE.poly.cash || 0);
     const open = STATE.poly.open || [];
     const closed = STATE.poly.closed || [];
     const act = STATE.poly.activity || [];
 
     const openVal = open.reduce((a, p) => a + Number(p.current_value || 0), 0);
+    const totalEq = cash + openVal;
     const openCost = open.reduce((a, p) => a + Number(p.entry_cost_usdc || 0), 0);
     const openUpnl = open.reduce((a, p) => a + Number(p.unrealized_pnl || 0), 0);
     const redVal = open.filter(p => p.redeemable).reduce((a, p) => a + Number(p.current_value || 0), 0);
@@ -1393,12 +1484,12 @@
     const wr = closed.length ? (wins.length / closed.length * 100) : 0;
     const pf = gl > 0 ? gw / gl : (gw > 0 ? 99.9 : 0);
 
-    document.getElementById("seg-poly-eq").textContent = fmtUsd(openVal);
-    document.getElementById("pm-k-val").textContent = fmtUsd(openVal);
-    document.getElementById("pm-k-cost").textContent = `Costo ${fmtUsd(openCost)} · ${open.length} abiertos`;
+    document.getElementById("seg-poly-eq").textContent = fmtUsd(totalEq);
+    document.getElementById("pm-k-eq").textContent = fmtUsd(totalEq);
+    document.getElementById("pm-k-break").textContent = `Cash ${fmtUsd(cash)} · Abierto ${fmtUsd(openVal)}`;
     const uEl = document.getElementById("pm-k-upnl");
     uEl.textContent = fmtUsd(openUpnl, true); uEl.className = `kpi-num ${cls(openUpnl)}`;
-    document.getElementById("pm-k-open-cnt").textContent = openCost > 0 ? `${((openUpnl / openCost) * 100).toFixed(2)}% sobre costo` : "0 contratos";
+    document.getElementById("pm-k-open-cnt").textContent = `${open.length} contratos · ${openCost > 0 ? ((openUpnl / openCost) * 100).toFixed(1) : "0.0"}%`;
     const rEl = document.getElementById("pm-k-real");
     rEl.textContent = fmtUsd(realPnl, true); rEl.className = `kpi-num ${cls(realPnl)}`;
     document.getElementById("pm-k-wr").textContent = `WR ${wr.toFixed(1)}% · PF ${pf.toFixed(2)}`;
@@ -1408,20 +1499,20 @@
     document.getElementById("pm-pos-body").innerHTML = open.length ? open.map(p => {
       const url = p.event_slug ? `https://polymarket.com/event/${p.event_slug}` : `https://polymarket.com/profile/${CFG.polyAddr}`;
       const isNo = String(p.outcome || "").toUpperCase() === "NO";
-      const enC = (Number(p.avg_price || 0) * 100).toFixed(1);
-      const cuC = (Number(p.current_price || 0) * 100).toFixed(1);
+      const enC = (Number(p.avg_price || 0) * 100).toFixed(0);
+      const cuC = (Number(p.current_price || 0) * 100).toFixed(0);
       const upnl = Number(p.unrealized_pnl || 0);
-      const endD = (p.end_date || "").slice(5, 10) || "—";
-      const title = (p.title || "").length > 44 ? p.title.slice(0, 44) + "..." : (p.title || "—");
-      return `<tr class="click-row" onclick="window.open('${url}','_blank')">
-        <td title="${p.title || ""}"><b>${title}</b></td>
+      const endD = (p.end_date || "").slice(5, 10) || "";
+      return `<tr class="click-row" onclick="window.open('${url}','_blank')" title="${p.title || ""}">
+        <td><b>${shortPolyTitle(p.title)}</b>${endD ? ` <span class="muted mono" style="font-size:10px;">${endD}</span>` : ""}</td>
         <td><span class="badge ${isNo ? "b-short" : "b-long"}">${(p.outcome || "—").toUpperCase()}</span></td>
         <td class="num-r">${enC}c -> ${cuC}c</td>
         <td class="num-r">${fmtUsd(p.current_value || 0)}</td>
         <td class="num-r ${cls(upnl)}"><b>${fmtUsd(upnl, true)}</b></td>
-        <td class="num-r muted">${endD}</td>
       </tr>`;
-    }).join("") : `<tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr>`;
+    }).join("") : `<tr><td colspan="5" class="muted">Sin posiciones abiertas</td></tr>`;
+
+    renderPolyEqChart(totalEq, openUpnl, closed);
 
     const closedNorm = closed.map(p => ({
       pnl: Number(p.realized_pnl || 0),
@@ -1749,6 +1840,7 @@
     document.getElementById("poly-activity-view").style.display = acct === "poly" ? "block" : "none";
     document.getElementById("chart-main-layout").style.display = acct === "poly" ? "none" : "grid";
     if (activeTab === "overview" && acct === "hl") setTimeout(renderHlEqChart, 40);
+    if (activeTab === "overview" && acct === "poly") setTimeout(renderPolyOverview, 40);
     if (activeTab === "charts" && acct !== "poly") {
       const syms = getAccountSymbols(acct);
       const sym = curSymByAcct[acct] && syms.includes(curSymByAcct[acct]) ? curSymByAcct[acct] : syms[0];
@@ -1767,6 +1859,7 @@
     document.getElementById("poly-activity-view").style.display = activeAccount === "poly" ? "block" : "none";
     document.getElementById("chart-main-layout").style.display = activeAccount === "poly" ? "none" : "grid";
     if (tab === "overview" && activeAccount === "hl") setTimeout(renderHlEqChart, 40);
+    if (tab === "overview" && activeAccount === "poly") setTimeout(renderPolyOverview, 40);
     if (tab === "charts" && activeAccount !== "poly") setTimeout(loadChart, 40);
     if (tab === "history") renderHistory();
   };
@@ -1859,6 +1952,10 @@
   document.querySelectorAll("#eq-tf-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#eq-tf-pills .pill").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); eqRange = b.dataset.eq; renderHlEqChart();
+  }));
+  document.querySelectorAll("#pm-eq-pills .pill").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#pm-eq-pills .pill").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); pmEqRange = b.dataset.pmeq; renderPolyOverview();
   }));
   document.querySelectorAll("#hl-brk-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hl-brk-pills .pill").forEach(x => x.classList.remove("active"));
