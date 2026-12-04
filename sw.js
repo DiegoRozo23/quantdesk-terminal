@@ -1,5 +1,5 @@
-const CACHE_NAME = "quantdesk-pwa-v29";
-const SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "quantdesk-pwa-v30";
+const SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -31,8 +31,8 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.registration.showNotification(data.title || "QUANT DESK", {
       body: data.body || "",
-      icon: "./icon.svg",
-      badge: "./icon.svg",
+      icon: "./icon-192.png",
+      badge: "./icon-192.png",
       tag: data.tag || "quantdesk",
       renotify: true,
       data: { url: data.url || "./" },
