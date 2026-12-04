@@ -1,0 +1,18 @@
+{
+  "name": "Quant Desk — Portfolio Terminal",
+  "short_name": "QuantDesk",
+  "description": "Terminal PWA de solo lectura para monitorear Hyperliquid (Perps + xyz:*) y HyroTrader en vivo.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#08090B",
+  "theme_color": "#08090B",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
