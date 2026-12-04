@@ -1294,6 +1294,14 @@
       if (!brkMap[k]) brkMap[k] = { name: k, pnl: 0, n: 0 };
       brkMap[k].pnl += g.netPnl; brkMap[k].n += 1;
     }
+    if (hlBrkMode === "strats") {
+      for (const p of STATE.positions) {
+        const det = detectMode("hl", p.coin);
+        const k = det.lbl.startsWith("P7") ? "P7 W1" : det.lbl.startsWith("P4A") ? "P4A Metales" : det.lbl.startsWith("P4B") ? "P4B Stocks" : det.lbl.startsWith("Wick") ? "Wick 15m" : "V2 4H";
+        if (!brkMap[k]) brkMap[k] = { name: k, pnl: 0, n: 0 };
+        brkMap[k].pnl += Number(p.upnl || 0); brkMap[k].n += 1;
+      }
+    }
     const rows = Object.values(brkMap).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl)).slice(0, 8);
     renderBars("hl-brk-bars", rows);
     renderTradeQuality("hl-qual-wrap", "hl-qual-tag", grouped.map(g => ({ pnl: g.netPnl, side: g.side, ts: g.time })));
@@ -1403,6 +1411,13 @@
       const k = hyBrkMode === "strats" ? (t.strategy || "V2 4H") : (t.symbol || "").replace("USDT", "");
       if (!cMap[k]) cMap[k] = { name: k, pnl: 0, n: 0 };
       cMap[k].pnl += t.pnl || 0; cMap[k].n += 1;
+    }
+    if (hyBrkMode === "strats") {
+      for (const p of positions) {
+        const k = p.pillar === "WICK15" ? "Wick 15m" : (["PAXGUSDT", "XAUUSDT", "XAGUSDT"].includes(p.symbol) ? "Metales D80" : "V2 4H");
+        if (!cMap[k]) cMap[k] = { name: k, pnl: 0, n: 0 };
+        cMap[k].pnl += Number(p.upnl || 0); cMap[k].n += 1;
+      }
     }
     renderBars("hy-coins-bars", Object.values(cMap).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl)).slice(0, 8));
     renderTradeQuality("hy-qual-wrap", "hy-qual-tag", closed.map(t => ({ pnl: t.pnl || 0, side: t.side, ts: t.ts })));
