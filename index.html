@@ -682,6 +682,15 @@
       <button class="btn btn-primary" id="btn-save-cfg" style="margin-bottom:14px;">Guardar cambios</button>
 
       <div class="field" style="padding-top:12px; border-top:1px solid var(--border);">
+        <label>Notificaciones Push (Entradas y Cierres · HL y Hyro)</label>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btn-enable-push">Activar en este dispositivo</button>
+          <button class="btn btn-sm" id="btn-test-push">Probar alerta</button>
+          <span class="mono muted" style="font-size:11px;" id="push-status">—</span>
+        </div>
+      </div>
+
+      <div class="field" style="padding-top:12px; border-top:1px solid var(--border);">
         <label>Código cifrado para sincronizar otro dispositivo</label>
         <textarea id="export-blob" rows="3" readonly></textarea>
       </div>
@@ -1657,6 +1666,70 @@
   document.getElementById("btn-copy-blob").addEventListener("click", () => {
     navigator.clipboard?.writeText(document.getElementById("export-blob").value);
     document.getElementById("cfg-msg").textContent = "Copiado.";
+  });
+
+  // ================= WEB PUSH NOTIFICATIONS (VAPID) =================
+  function urlBase64ToUint8Array(base64String) {
+    const pad = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const b64 = (base64String + pad).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(b64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  document.getElementById("btn-enable-push").addEventListener("click", async () => {
+    const st = document.getElementById("push-status");
+    if (!CFG?.hyroUrl) { st.textContent = "Configura URL puente primero."; return; }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      st.textContent = "Instala la PWA primero (iOS: Compartir -> Inicio).";
+      return;
+    }
+    try {
+      st.textContent = "Solicitando permiso...";
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { st.textContent = "Permiso denegado."; return; }
+      const base = CFG.hyroUrl.replace(/\/$/, "");
+      const headers = { "Content-Type": "application/json", ...(CFG.hyroTok ? { Authorization: `Bearer ${CFG.hyroTok}` } : {}) };
+      const vr = await fetch(`${base}/api/push/vapid`, { headers });
+      if (!vr.ok) throw new Error(`VAPID HTTP ${vr.status}`);
+      const vj = await vr.json();
+      if (!vj.publicKey) throw new Error("Sin llave VAPID");
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vj.publicKey),
+        });
+      }
+      const sr = await fetch(`${base}/api/push/subscribe`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ subscription: sub.toJSON(), hl_addr: CFG.hlAddr }),
+      });
+      if (!sr.ok) throw new Error(`Sub HTTP ${sr.status}`);
+      st.textContent = "Push activo en este dispositivo.";
+    } catch (e) {
+      st.textContent = `Error: ${e.message}`;
+    }
+  });
+
+  document.getElementById("btn-test-push").addEventListener("click", async () => {
+    const st = document.getElementById("push-status");
+    if (!CFG?.hyroUrl) { st.textContent = "Configura URL puente primero."; return; }
+    try {
+      const base = CFG.hyroUrl.replace(/\/$/, "");
+      const r = await fetch(`${base}/api/push/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(CFG.hyroTok ? { Authorization: `Bearer ${CFG.hyroTok}` } : {}) },
+        body: "{}",
+      });
+      const j = await r.json();
+      st.textContent = j.sent > 0 ? `Enviada (${j.sent} disp.)` : `Sin suscriptores (${j.error || "activa primero"})`;
+    } catch (e) {
+      st.textContent = `Error: ${e.message}`;
+    }
   });
 
   if (localStorage.getItem(STORAGE_KEY)) {
