@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0A0C10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>QUANT DESK — Hyperliquid &amp; Bybit Screener</title>
+  <title>QUANT DESK — Hyperliquid, Bybit &amp; Polymarket Screener</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -309,7 +309,8 @@
     @media (max-width: 680px) {
       .topbar-inner { flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
       .acct-seg { order: 3; width: 100%; }
-      .acct-btn { flex: 1; justify-content: center; padding: 7px 8px; }
+      .acct-btn { flex: 1; justify-content: center; flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 11px; }
+      .acct-btn .acct-val { font-size: 10px; }
       .tabbar { display: none; }
       .m-nav { display: flex; }
       .main { padding: 12px 10px 76px; }
@@ -368,6 +369,10 @@
           <label>Token Puente Bybit (Opcional)</label>
           <input id="setup-hyro-tok" type="password" placeholder="Token Bearer" autocomplete="off" />
         </div>
+        <div class="field">
+          <label>Wallet pública Polymarket (Opcional)</label>
+          <input id="setup-poly" type="text" placeholder="0x..." autocomplete="off" />
+        </div>
         <button class="btn btn-primary" id="btn-save-setup">Cifrar y Entrar</button>
         <div class="lock-err" id="setup-err"></div>
         <div class="lock-links">
@@ -404,6 +409,10 @@
           <button class="acct-btn" id="btn-acct-hyro" onclick="setAccount('hyro')">
             <span>Bybit</span>
             <span class="acct-val" id="seg-hyro-eq">—</span>
+          </button>
+          <button class="acct-btn" id="btn-acct-poly" onclick="setAccount('poly')">
+            <span>Polymarket</span>
+            <span class="acct-val" id="seg-poly-eq">—</span>
           </button>
         </div>
 
@@ -575,11 +584,82 @@
             </div>
           </div>
         </div>
+
+        <!-- Polymarket Summary -->
+        <div id="ov-poly" style="display:none;">
+          <div id="poly-empty" class="card" style="display:none;">
+            <div class="card-hd"><div class="card-title">Polymarket (Solo Lectura)</div></div>
+            <p class="sub" style="margin-bottom:12px;">Pega tu wallet pública de Polymarket en <b>Config</b> para ver posiciones abiertas, cerradas y actividad en vivo.</p>
+            <button class="btn btn-sm" onclick="openConfigModal()">Abrir Config</button>
+          </div>
+
+          <div id="poly-body">
+            <div class="kpi-grid">
+              <div class="card"><div class="card-title">Valor Abierto</div><div class="kpi-num" id="pm-k-val">$—</div><div class="kpi-sub" id="pm-k-cost">Costo: —</div></div>
+              <div class="card"><div class="card-title">Flotante Live</div><div class="kpi-num" id="pm-k-upnl">$—</div><div class="kpi-sub" id="pm-k-open-cnt">0 contratos</div></div>
+              <div class="card"><div class="card-title">Realizado</div><div class="kpi-num" id="pm-k-real">$—</div><div class="kpi-sub" id="pm-k-wr">WR — · PF —</div></div>
+              <div class="card"><div class="card-title">Redeemable</div><div class="kpi-num" id="pm-k-red">$0.00</div><div class="kpi-sub" id="pm-k-closed-cnt">0 cerrados</div></div>
+            </div>
+
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-hd">
+                <div class="card-title">Posiciones Abiertas Polymarket</div>
+                <a id="pm-profile-link" href="#" target="_blank" rel="noopener" class="mono sub" style="font-size:10px; text-decoration:none;">Perfil Polymarket</a>
+              </div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Mercado</th><th>Lado</th><th class="num-r">Entry -> Act</th><th class="num-r">Valor</th><th class="num-r">uPnL</th><th class="num-r">Vence</th></tr></thead>
+                  <tbody id="pm-pos-body"><tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">Calendario PnL Diario</div>
+                  <span class="mono muted" style="font-size:10px;" id="pm-cal-wl">—</span>
+                </div>
+                <div id="pm-cal" class="cal-grid"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">PnL por Activo (Cerrados)</div>
+                  <span class="mono muted" style="font-size:10px;" id="pm-asset-cnt">—</span>
+                </div>
+                <div id="pm-assets-bars"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <div class="card-title">Calidad de Trades (Payoff &amp; Rachas)</div>
+                <span class="mono muted" style="font-size:10px;" id="pm-qual-tag">—</span>
+              </div>
+              <div id="pm-qual-wrap"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ===== TAB 2: GRÁFICO Y ÓRDENES ===== -->
       <section id="view-charts" class="view">
-        <div class="chart-layout">
+        <div id="poly-activity-view" style="display:none;">
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">Actividad Reciente On-Chain (Polymarket)</div>
+              <span class="mono muted" style="font-size:10px;" id="pm-act-cnt">0 eventos</span>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Lado</th><th>Mercado</th><th class="num-r">Precio</th><th class="num-r">USDC</th></tr></thead>
+                <tbody id="pm-act-body"><tr><td colspan="6" class="muted">Sin actividad reciente</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="chart-layout" id="chart-main-layout">
           <div class="card chart-card" id="chart-card-wrap">
             <div class="chart-bar">
               <div class="chart-sym-info">
@@ -690,6 +770,10 @@
         <label>Token Bearer Bybit</label>
         <input id="cfg-hyro-tok" type="password" autocomplete="off" />
       </div>
+      <div class="field">
+        <label>Wallet pública Polymarket</label>
+        <input id="cfg-poly" type="text" placeholder="0x..." autocomplete="off" />
+      </div>
       <button class="btn btn-primary" id="btn-save-cfg" style="margin-bottom:14px;">Guardar cambios</button>
 
       <div class="field" style="padding-top:12px; border-top:1px solid var(--border);">
@@ -744,6 +828,7 @@
     hlEquity: 0, perpEq: 0, xyzEq: 0, spotUsdc: 0, spotFree: 0, isUnified: false,
     positions: [], orders: [], fills: [], portfolio: {}, mids: {},
     hyro: null,
+    poly: { open: [], closed: [], activity: [] },
   };
 
   let curSymByAcct = { hl: null, hyro: null };
@@ -963,6 +1048,19 @@
           });
           if (hr.ok) STATE.hyro = await hr.json();
         } catch (_) {}
+      }
+
+      if (CFG.polyAddr && CFG.polyAddr.startsWith("0x")) {
+        const pu = CFG.polyAddr.trim();
+        const pmGet = (path) => fetch(`https://data-api.polymarket.com/v2/${path}`).then(r => r.ok ? r.json() : null).catch(() => null);
+        const [pmOpen, pmClosed, pmAct] = await Promise.all([
+          pmGet(`positions?user=${pu}&status=OPEN&limit=100`),
+          pmGet(`positions?user=${pu}&status=CLOSED&limit=100`),
+          pmGet(`activity?user=${pu}&limit=60`),
+        ]);
+        if (pmOpen?.data) STATE.poly.open = pmOpen.data;
+        if (pmClosed?.data) STATE.poly.closed = pmClosed.data;
+        if (pmAct?.data) STATE.poly.activity = pmAct.data;
       }
 
       document.getElementById("sync-status").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -1260,6 +1358,105 @@
     renderTradeQuality("hy-qual-wrap", "hy-qual-tag", closed.map(t => ({ pnl: t.pnl || 0, side: t.side, ts: t.ts })));
   }
 
+  function polyAssetOf(title) {
+    const t = String(title || "").toUpperCase();
+    if (t.includes("BITCOIN") || t.includes("BTC")) return "BTC";
+    if (t.includes("ETHEREUM") || t.includes("ETH")) return "ETH";
+    if (t.includes("SOLANA") || t.includes("SOL")) return "SOL";
+    if (t.includes("XRP") || t.includes("RIPPLE")) return "XRP";
+    return "OTRO";
+  }
+
+  function renderPolyOverview() {
+    if (!CFG?.polyAddr || !CFG.polyAddr.startsWith("0x")) {
+      document.getElementById("seg-poly-eq").textContent = "—";
+      document.getElementById("poly-empty").style.display = "block";
+      document.getElementById("poly-body").style.display = "none";
+      return;
+    }
+    document.getElementById("poly-empty").style.display = "none";
+    document.getElementById("poly-body").style.display = "block";
+    document.getElementById("pm-profile-link").href = `https://polymarket.com/profile/${CFG.polyAddr}`;
+
+    const open = STATE.poly.open || [];
+    const closed = STATE.poly.closed || [];
+    const act = STATE.poly.activity || [];
+
+    const openVal = open.reduce((a, p) => a + Number(p.current_value || 0), 0);
+    const openCost = open.reduce((a, p) => a + Number(p.entry_cost_usdc || 0), 0);
+    const openUpnl = open.reduce((a, p) => a + Number(p.unrealized_pnl || 0), 0);
+    const redVal = open.filter(p => p.redeemable).reduce((a, p) => a + Number(p.current_value || 0), 0);
+    const realPnl = closed.reduce((a, p) => a + Number(p.realized_pnl || 0), 0);
+    const wins = closed.filter(p => Number(p.realized_pnl || 0) > 0);
+    const gw = wins.reduce((a, p) => a + Number(p.realized_pnl || 0), 0);
+    const gl = Math.abs(closed.filter(p => Number(p.realized_pnl || 0) <= 0).reduce((a, p) => a + Number(p.realized_pnl || 0), 0));
+    const wr = closed.length ? (wins.length / closed.length * 100) : 0;
+    const pf = gl > 0 ? gw / gl : (gw > 0 ? 99.9 : 0);
+
+    document.getElementById("seg-poly-eq").textContent = fmtUsd(openVal);
+    document.getElementById("pm-k-val").textContent = fmtUsd(openVal);
+    document.getElementById("pm-k-cost").textContent = `Costo ${fmtUsd(openCost)} · ${open.length} abiertos`;
+    const uEl = document.getElementById("pm-k-upnl");
+    uEl.textContent = fmtUsd(openUpnl, true); uEl.className = `kpi-num ${cls(openUpnl)}`;
+    document.getElementById("pm-k-open-cnt").textContent = openCost > 0 ? `${((openUpnl / openCost) * 100).toFixed(2)}% sobre costo` : "0 contratos";
+    const rEl = document.getElementById("pm-k-real");
+    rEl.textContent = fmtUsd(realPnl, true); rEl.className = `kpi-num ${cls(realPnl)}`;
+    document.getElementById("pm-k-wr").textContent = `WR ${wr.toFixed(1)}% · PF ${pf.toFixed(2)}`;
+    document.getElementById("pm-k-red").textContent = fmtUsd(redVal);
+    document.getElementById("pm-k-closed-cnt").textContent = `${closed.length} cerrados`;
+
+    document.getElementById("pm-pos-body").innerHTML = open.length ? open.map(p => {
+      const url = p.event_slug ? `https://polymarket.com/event/${p.event_slug}` : `https://polymarket.com/profile/${CFG.polyAddr}`;
+      const isNo = String(p.outcome || "").toUpperCase() === "NO";
+      const enC = (Number(p.avg_price || 0) * 100).toFixed(1);
+      const cuC = (Number(p.current_price || 0) * 100).toFixed(1);
+      const upnl = Number(p.unrealized_pnl || 0);
+      const endD = (p.end_date || "").slice(5, 10) || "—";
+      const title = (p.title || "").length > 44 ? p.title.slice(0, 44) + "..." : (p.title || "—");
+      return `<tr class="click-row" onclick="window.open('${url}','_blank')">
+        <td title="${p.title || ""}"><b>${title}</b></td>
+        <td><span class="badge ${isNo ? "b-short" : "b-long"}">${(p.outcome || "—").toUpperCase()}</span></td>
+        <td class="num-r">${enC}c -> ${cuC}c</td>
+        <td class="num-r">${fmtUsd(p.current_value || 0)}</td>
+        <td class="num-r ${cls(upnl)}"><b>${fmtUsd(upnl, true)}</b></td>
+        <td class="num-r muted">${endD}</td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr>`;
+
+    const closedNorm = closed.map(p => ({
+      pnl: Number(p.realized_pnl || 0),
+      side: String(p.outcome || "").toUpperCase() === "YES" ? "LONG" : "SHORT",
+      ts: p.last_event_at ? Date.parse(p.last_event_at) : Date.now(),
+    }));
+    renderCal("pm-cal", "pm-cal-wl", closedNorm, "ts", "pnl");
+
+    const aMap = {};
+    for (const p of closed) {
+      const k = polyAssetOf(p.title);
+      if (!aMap[k]) aMap[k] = { name: k, pnl: 0, n: 0 };
+      aMap[k].pnl += Number(p.realized_pnl || 0); aMap[k].n += 1;
+    }
+    const aRows = Object.values(aMap).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl));
+    document.getElementById("pm-asset-cnt").textContent = `${aRows.length} activos`;
+    renderBars("pm-assets-bars", aRows);
+    renderTradeQuality("pm-qual-wrap", "pm-qual-tag", closedNorm);
+
+    // Actividad on-chain (Tab 2 en Polymarket)
+    document.getElementById("pm-act-cnt").textContent = `${act.length} eventos`;
+    document.getElementById("pm-act-body").innerHTML = act.length ? act.map(a => {
+      const dt = a.timestamp ? new Date(Number(a.timestamp) * 1000).toLocaleString("es-CO", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+      const title = (a.title || "").length > 42 ? a.title.slice(0, 42) + "..." : (a.title || "—");
+      return `<tr>
+        <td class="mono muted">${dt}</td>
+        <td><span class="badge">${a.type || "TRADE"}</span></td>
+        <td><span class="badge ${a.side === "BUY" ? "b-long" : "b-short"}">${a.side || "—"}</span></td>
+        <td title="${a.title || ""}">${title}</td>
+        <td class="num-r">${(Number(a.price || 0) * 100).toFixed(1)}c</td>
+        <td class="num-r">${fmtUsd(a.usdc_size || 0)}</td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="6" class="muted">Sin actividad reciente</td></tr>`;
+  }
+
   // ================= CHARTS & ORDERS (STRICTLY ACTIVE ACCOUNT) =================
   function getAccountSymbols(acct) {
     if (acct === "hyro") {
@@ -1473,15 +1670,24 @@
   // ================= HISTORY (STRICTLY ACTIVE ACCOUNT) =================
   function renderHistory() {
     const q = histQuery.trim().toLowerCase();
-    const rows = activeAccount === "hyro"
-      ? (STATE.hyro?.closed_trades || []).map(t => ({
-          ts: t.ts, sym: (t.symbol || "").replace("USDT", ""), side: t.side,
-          col4: String(t.qty), col5: `${fmtPx(t.entry_px)} -> ${fmtPx(t.exit_px)}`, pnl: t.pnl || 0,
+    const rows = activeAccount === "poly"
+      ? (STATE.poly.closed || []).map(p => ({
+          ts: p.last_event_at ? Date.parse(p.last_event_at) : 0,
+          sym: (p.title || "").length > 38 ? p.title.slice(0, 38) + "..." : (p.title || "—"),
+          side: String(p.outcome || "").toUpperCase(),
+          col4: `${(Number(p.avg_price || 0) * 100).toFixed(1)}c -> ${(Number(p.current_price || 0) * 100).toFixed(1)}c`,
+          col5: `${Number(p.percent_realized_pnl || 0).toFixed(1)}%`,
+          pnl: Number(p.realized_pnl || 0),
         }))
-      : groupClosedTrades(STATE.fills).map(g => ({
-          ts: g.time, sym: g.coin, side: g.side,
-          col4: `${g.strat} · ${fmtHold(g.holdMin)}`, col5: `${fmtPx(g.exitPx)} (${fmtUsd(g.ntl)})`, pnl: g.netPnl,
-        }));
+      : activeAccount === "hyro"
+        ? (STATE.hyro?.closed_trades || []).map(t => ({
+            ts: t.ts, sym: (t.symbol || "").replace("USDT", ""), side: t.side,
+            col4: String(t.qty), col5: `${fmtPx(t.entry_px)} -> ${fmtPx(t.exit_px)}`, pnl: t.pnl || 0,
+          }))
+        : groupClosedTrades(STATE.fills).map(g => ({
+            ts: g.time, sym: g.coin, side: g.side,
+            col4: `${g.strat} · ${fmtHold(g.holdMin)}`, col5: `${fmtPx(g.exitPx)} (${fmtUsd(g.ntl)})`, pnl: g.netPnl,
+          }));
 
     const filt = rows.filter(r => {
       if (q && !r.sym.toLowerCase().includes(q)) return false;
@@ -1500,16 +1706,19 @@
     const pEl = document.getElementById("hi-pnl");
     pEl.textContent = fmtUsd(tot, true); pEl.className = `kpi-num ${cls(tot)}`;
 
-    document.getElementById("hi-thead").innerHTML = activeAccount === "hyro"
-      ? `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th class="num-r">Qty</th><th class="num-r">Entry -> Exit</th><th class="num-r">PnL Neto</th></tr>`
-      : `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th>Estrategia</th><th class="num-r">Salida (Nocional)</th><th class="num-r">PnL Neto</th></tr>`;
+    document.getElementById("hi-thead").innerHTML = activeAccount === "poly"
+      ? `<tr><th>Fecha</th><th>Mercado</th><th>Lado</th><th class="num-r">Entry -> Exit</th><th class="num-r">Ret %</th><th class="num-r">PnL Neto</th></tr>`
+      : activeAccount === "hyro"
+        ? `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th class="num-r">Qty</th><th class="num-r">Entry -> Exit</th><th class="num-r">PnL Neto</th></tr>`
+        : `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th>Estrategia</th><th class="num-r">Salida (Nocional)</th><th class="num-r">PnL Neto</th></tr>`;
 
     document.getElementById("hi-tbody").innerHTML = filt.length ? filt.slice(0, 100).map(r => {
       const dt = r.ts ? new Date(r.ts).toLocaleString("es-CO", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+      const isLong = r.side === "LONG" || r.side === "YES";
       return `<tr>
         <td class="mono muted">${dt}</td>
         <td><b>${r.sym}</b></td>
-        <td><span class="badge ${r.side === "LONG" ? "b-long" : "b-short"}">${r.side}</span></td>
+        <td><span class="badge ${isLong ? "b-long" : "b-short"}">${r.side}</span></td>
         <td class="mono sub">${r.col4}</td>
         <td class="num-r">${r.col5}</td>
         <td class="num-r ${cls(r.pnl)}"><b>${fmtUsd(r.pnl, true)}</b></td>
@@ -1520,8 +1729,9 @@
   function renderAll(isPoll = false) {
     renderHlOverview();
     renderHyroOverview();
+    renderPolyOverview();
     renderHistory();
-    if (activeTab === "charts") {
+    if (activeTab === "charts" && activeAccount !== "poly") {
       if (isPoll && lastBars.length) silentTickUpdate();
       else loadChart();
     }
@@ -1532,10 +1742,14 @@
     activeAccount = acct;
     document.getElementById("btn-acct-hl").classList.toggle("active", acct === "hl");
     document.getElementById("btn-acct-hyro").classList.toggle("active", acct === "hyro");
+    document.getElementById("btn-acct-poly").classList.toggle("active", acct === "poly");
     document.getElementById("ov-hl").style.display = acct === "hl" ? "block" : "none";
     document.getElementById("ov-hyro").style.display = acct === "hyro" ? "block" : "none";
+    document.getElementById("ov-poly").style.display = acct === "poly" ? "block" : "none";
+    document.getElementById("poly-activity-view").style.display = acct === "poly" ? "block" : "none";
+    document.getElementById("chart-main-layout").style.display = acct === "poly" ? "none" : "grid";
     if (activeTab === "overview" && acct === "hl") setTimeout(renderHlEqChart, 40);
-    if (activeTab === "charts") {
+    if (activeTab === "charts" && acct !== "poly") {
       const syms = getAccountSymbols(acct);
       const sym = curSymByAcct[acct] && syms.includes(curSymByAcct[acct]) ? curSymByAcct[acct] : syms[0];
       curSymByAcct[acct] = sym;
@@ -1550,8 +1764,10 @@
     activeTab = tab;
     document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${tab}`));
     document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    document.getElementById("poly-activity-view").style.display = activeAccount === "poly" ? "block" : "none";
+    document.getElementById("chart-main-layout").style.display = activeAccount === "poly" ? "none" : "grid";
     if (tab === "overview" && activeAccount === "hl") setTimeout(renderHlEqChart, 40);
-    if (tab === "charts") setTimeout(loadChart, 40);
+    if (tab === "charts" && activeAccount !== "poly") setTimeout(loadChart, 40);
     if (tab === "history") renderHistory();
   };
 
@@ -1578,6 +1794,7 @@
     document.getElementById("cfg-hl").value = CFG?.hlAddr || "";
     document.getElementById("cfg-hyro-url").value = CFG?.hyroUrl || "";
     document.getElementById("cfg-hyro-tok").value = CFG?.hyroTok || "";
+    document.getElementById("cfg-poly").value = CFG?.polyAddr || "";
     document.getElementById("export-blob").value = localStorage.getItem(STORAGE_KEY) || "";
     document.getElementById("cfg-msg").textContent = "";
     refreshBioUI();
@@ -1674,11 +1891,12 @@
     const hlAddr = document.getElementById("setup-hl").value.trim();
     const hyroUrl = document.getElementById("setup-hyro-url").value.trim();
     const hyroTok = document.getElementById("setup-hyro-tok").value.trim();
+    const polyAddr = document.getElementById("setup-poly").value.trim();
     const err = document.getElementById("setup-err");
     if (pass.length < 4) { err.textContent = "Mínimo 4 caracteres."; return; }
     if (!hlAddr.startsWith("0x") || hlAddr.length < 20) { err.textContent = "Wallet Hyperliquid inválida."; return; }
     err.textContent = "";
-    const cfg = { hlAddr, hyroUrl, hyroTok };
+    const cfg = { hlAddr, hyroUrl, hyroTok, polyAddr };
     localStorage.setItem(STORAGE_KEY, await encryptObj(cfg, pass));
     enterApp(cfg, pass);
   });
@@ -1783,6 +2001,7 @@
       hlAddr: document.getElementById("cfg-hl").value.trim(),
       hyroUrl: document.getElementById("cfg-hyro-url").value.trim(),
       hyroTok: document.getElementById("cfg-hyro-tok").value.trim(),
+      polyAddr: document.getElementById("cfg-poly").value.trim(),
     };
     const blob = await encryptObj(cfg, SESSION_PASS);
     localStorage.setItem(STORAGE_KEY, blob);
