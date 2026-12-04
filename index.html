@@ -44,6 +44,7 @@
       line-height: 1.45;
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
+      overflow-x: hidden;
     }
 
     .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -168,7 +169,9 @@
     .card {
       background: var(--bg-1); border: 1px solid var(--border);
       border-radius: var(--r); padding: 14px 16px;
+      min-width: 0; max-width: 100%;
     }
+    .grid-2 > *, .kpi-grid > *, .chart-layout > * { min-width: 0; }
     .card-hd {
       display: flex; align-items: center; justify-content: space-between;
       gap: 8px; margin-bottom: 12px;
@@ -190,7 +193,7 @@
     .pill.active { background: var(--bg-3); color: var(--amber); border-color: rgba(245, 166, 35, 0.45); }
 
     /* Tables */
-    .tbl-wrap { width: 100%; overflow-x: auto; }
+    .tbl-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th {
       text-align: left; padding: 7px 8px; font-size: 10px; font-weight: 600;
@@ -309,8 +312,15 @@
       .acct-btn { flex: 1; justify-content: center; padding: 7px 8px; }
       .tabbar { display: none; }
       .m-nav { display: flex; }
-      .main { padding: 14px 12px 76px; }
-      .kpi-num { font-size: 18px; }
+      .main { padding: 12px 10px 76px; }
+      .card { padding: 12px; }
+      .kpi-num { font-size: 17px; }
+      .kpi-sub { font-size: 10px; }
+      .meter-top { font-size: 10px; gap: 6px; flex-wrap: wrap; }
+      .hyro-mini-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .mini-box { font-size: 10px; }
+      .bar-row { grid-template-columns: 72px 1fr 64px; gap: 6px; font-size: 10px; }
+      th, td { padding: 6px 5px; font-size: 11px; }
     }
   </style>
 </head>
@@ -327,11 +337,12 @@
       <!-- Unlock -->
       <div id="unlock-panel" style="display:none;">
         <p class="lock-sub">Configuración cifrada localmente con AES-256. Solo lectura.</p>
+        <button class="btn btn-primary" id="btn-bio-unlock" style="display:none; margin-bottom:12px;">Desbloquear con Huella</button>
         <div class="field">
           <label>Contraseña local</label>
           <input id="unlock-pass" type="password" placeholder="Ingresa tu contraseña" autocomplete="current-password" />
         </div>
-        <button class="btn btn-primary" id="btn-unlock">Desbloquear</button>
+        <button class="btn" id="btn-unlock" style="width:100%;">Desbloquear con Contraseña</button>
         <div class="lock-err" id="unlock-err"></div>
         <div class="lock-links">
           <button id="btn-reset-local">Restablecer datos locales</button>
@@ -350,11 +361,11 @@
           <input id="setup-hl" type="text" placeholder="0x..." autocomplete="off" />
         </div>
         <div class="field">
-          <label>URL Puente Hyro / Bybit (Opcional)</label>
+          <label>URL Puente Bybit (Opcional)</label>
           <input id="setup-hyro-url" type="url" placeholder="https://..." autocomplete="off" />
         </div>
         <div class="field">
-          <label>Token Puente Hyro (Opcional)</label>
+          <label>Token Puente Bybit (Opcional)</label>
           <input id="setup-hyro-tok" type="password" placeholder="Token Bearer" autocomplete="off" />
         </div>
         <button class="btn btn-primary" id="btn-save-setup">Cifrar y Entrar</button>
@@ -391,7 +402,7 @@
             <span class="acct-val" id="seg-hl-eq">$—</span>
           </button>
           <button class="acct-btn" id="btn-acct-hyro" onclick="setAccount('hyro')">
-            <span>Hyro / Bybit</span>
+            <span>Bybit</span>
             <span class="acct-val" id="seg-hyro-eq">—</span>
           </button>
         </div>
@@ -482,17 +493,17 @@
           </div>
         </div>
 
-        <!-- Hyro / Bybit Summary -->
+        <!-- Bybit Summary -->
         <div id="ov-hyro" style="display:none;">
           <div id="hyro-empty" class="card" style="display:none;">
-            <div class="card-hd"><div class="card-title">Puente HyroTrader / Bybit</div></div>
+            <div class="card-hd"><div class="card-title">Puente Bybit</div></div>
             <p class="sub" style="margin-bottom:12px;">Configura la URL y Token del puente de solo lectura en <b>Config</b> para ver tu cuenta en vivo.</p>
             <button class="btn btn-sm" onclick="openConfigModal()">Abrir Config</button>
           </div>
 
           <div id="hyro-body">
             <div class="kpi-grid">
-              <div class="card"><div class="card-title">Equity Hyro ($10k)</div><div class="kpi-num" id="hy-k-eq">$—</div><div class="kpi-sub" id="hy-k-bal">—</div></div>
+              <div class="card"><div class="card-title">Equity Bybit ($10k)</div><div class="kpi-num" id="hy-k-eq">$—</div><div class="kpi-sub" id="hy-k-bal">—</div></div>
               <div class="card"><div class="card-title">PnL Hoy</div><div class="kpi-num" id="hy-k-day">$—</div><div class="kpi-sub" id="hy-k-day-cush">Colchón hoy: —</div></div>
               <div class="card"><div class="card-title">Colchón Estático</div><div class="kpi-num" id="hy-k-cush">$—</div><div class="kpi-sub" id="hy-k-floor">Piso $9,500</div></div>
               <div class="card"><div class="card-title">Riesgo Abierto (SL)</div><div class="kpi-num" id="hy-k-heat">$—</div><div class="kpi-sub" id="hy-k-lev">Expo 0.00x · SL OK</div></div>
@@ -672,17 +683,26 @@
         <input id="cfg-hl" type="text" autocomplete="off" />
       </div>
       <div class="field">
-        <label>URL Puente Hyro / Bybit</label>
+        <label>URL Puente Bybit</label>
         <input id="cfg-hyro-url" type="url" autocomplete="off" />
       </div>
       <div class="field">
-        <label>Token Bearer Hyro</label>
+        <label>Token Bearer Bybit</label>
         <input id="cfg-hyro-tok" type="password" autocomplete="off" />
       </div>
       <button class="btn btn-primary" id="btn-save-cfg" style="margin-bottom:14px;">Guardar cambios</button>
 
       <div class="field" style="padding-top:12px; border-top:1px solid var(--border);">
-        <label>Notificaciones Push (Entradas y Cierres · HL y Hyro)</label>
+        <label>Acceso Rápido (Huella / Biometría en Android / iOS)</label>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btn-enable-bio">Activar Huella</button>
+          <button class="btn btn-sm btn-ghost" id="btn-disable-bio" style="display:none;">Desactivar</button>
+          <span class="mono muted" style="font-size:11px;" id="bio-status">—</span>
+        </div>
+      </div>
+
+      <div class="field" style="padding-top:12px; border-top:1px solid var(--border);">
+        <label>Notificaciones Push (Entradas y Cierres · HL y Bybit)</label>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <button class="btn btn-sm" id="btn-enable-push">Activar en este dispositivo</button>
           <button class="btn btn-sm" id="btn-test-push">Probar alerta</button>
@@ -705,6 +725,7 @@
 (() => {
   const HL_URL = "https://api.hyperliquid.xyz/info";
   const STORAGE_KEY = "quantdesk_enc_v1";
+  const BIO_KEY = "quantdesk_bio_v1";
 
   let CFG = null;          // { hlAddr, hyroUrl, hyroTok }
   let SESSION_PASS = null;
@@ -1259,7 +1280,7 @@
     if (!curSymByAcct[acct] || !syms.includes(curSymByAcct[acct])) curSymByAcct[acct] = syms[0];
     const sym = curSymByAcct[acct];
 
-    document.getElementById("wl-acct-lbl").textContent = acct === "hyro" ? "HYRO / BYBIT" : "HYPERLIQUID";
+    document.getElementById("wl-acct-lbl").textContent = acct === "hyro" ? "BYBIT" : "HYPERLIQUID";
     const wl = document.getElementById("wl-list");
     if (acct === "hyro") {
       const pMap = Object.fromEntries((STATE.hyro?.positions || []).map(p => [p.symbol, p]));
@@ -1325,7 +1346,7 @@
 
     renderChartSide();
     const det = detectMode(acct, sym);
-    document.getElementById("ch-sym").textContent = acct === "hyro" ? `HYRO · ${sym.replace("USDT", "")}` : sym;
+    document.getElementById("ch-sym").textContent = acct === "hyro" ? `BYBIT · ${sym.replace("USDT", "")}` : sym;
     document.getElementById("ch-strat-tag").textContent = det.lbl;
 
     const el = document.getElementById("candle-box");
@@ -1541,12 +1562,23 @@
     loadChart();
   };
 
+  function refreshBioUI() {
+    const hasBio = !!localStorage.getItem(BIO_KEY);
+    const btnBio = document.getElementById("btn-bio-unlock");
+    if (btnBio) btnBio.style.display = hasBio ? "block" : "none";
+    const disBtn = document.getElementById("btn-disable-bio");
+    if (disBtn) disBtn.style.display = hasBio ? "inline-block" : "none";
+    const st = document.getElementById("bio-status");
+    if (st) st.textContent = hasBio ? "Huella activa." : "Inactiva.";
+  }
+
   window.openConfigModal = () => {
     document.getElementById("cfg-hl").value = CFG?.hlAddr || "";
     document.getElementById("cfg-hyro-url").value = CFG?.hyroUrl || "";
     document.getElementById("cfg-hyro-tok").value = CFG?.hyroTok || "";
     document.getElementById("export-blob").value = localStorage.getItem(STORAGE_KEY) || "";
     document.getElementById("cfg-msg").textContent = "";
+    refreshBioUI();
     document.getElementById("cfg-modal").classList.add("open");
   };
 
@@ -1568,6 +1600,7 @@
     document.getElementById("unlock-panel").style.display = "block";
     document.getElementById("setup-panel").style.display = "none";
     document.getElementById("unlock-pass").value = "";
+    refreshBioUI();
   }
 
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -1632,7 +1665,70 @@
   });
   document.getElementById("unlock-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("btn-unlock").click(); });
   document.getElementById("btn-reset-local").addEventListener("click", () => {
-    if (confirm("¿Borrar configuración cifrada de este navegador?")) { localStorage.removeItem(STORAGE_KEY); location.reload(); }
+    if (confirm("¿Borrar configuración cifrada de este navegador?")) {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(BIO_KEY);
+      location.reload();
+    }
+  });
+
+  // ================= WEBAUTHN BIOMETRICS (ANDROID FINGERPRINT / FACEID) =================
+  document.getElementById("btn-enable-bio").addEventListener("click", async () => {
+    const st = document.getElementById("bio-status");
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      st.textContent = "Biometría no soportada en este navegador.";
+      return;
+    }
+    if (!SESSION_PASS) { st.textContent = "Desbloquea primero."; return; }
+    try {
+      st.textContent = "Toca el sensor de huella...";
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rp: { name: "Quant Desk", id: location.hostname },
+          user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "quantdesk", displayName: "Quant Desk" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+          timeout: 60000,
+        },
+      });
+      if (!cred) throw new Error("Cancelado");
+      const credId = b64(cred.rawId);
+      const wrapped = await encryptObj({ p: SESSION_PASS }, `${credId}:${location.hostname}`);
+      localStorage.setItem(BIO_KEY, JSON.stringify({ credId, wrapped }));
+      refreshBioUI();
+    } catch (e) {
+      st.textContent = `Error: ${e.message || "Cancelado"}`;
+    }
+  });
+
+  document.getElementById("btn-disable-bio").addEventListener("click", () => {
+    localStorage.removeItem(BIO_KEY);
+    refreshBioUI();
+  });
+
+  document.getElementById("btn-bio-unlock").addEventListener("click", async () => {
+    const err = document.getElementById("unlock-err");
+    try {
+      const bio = JSON.parse(localStorage.getItem(BIO_KEY) || "null");
+      if (!bio?.credId || !bio?.wrapped) throw new Error("Huella no configurada");
+      err.textContent = "";
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rpId: location.hostname,
+          allowCredentials: [{ type: "public-key", id: unb64(bio.credId) }],
+          userVerification: "required",
+          timeout: 60000,
+        },
+      });
+      if (!assertion) throw new Error("Verificación cancelada");
+      const dec = await decryptObj(bio.wrapped, `${bio.credId}:${location.hostname}`);
+      const cfg = await decryptObj(localStorage.getItem(STORAGE_KEY), dec.p);
+      enterApp(cfg, dec.p);
+    } catch (e) {
+      err.textContent = "Huella cancelada o no reconocida. Usa tu contraseña.";
+    }
   });
   document.getElementById("btn-toggle-import").addEventListener("click", () => {
     const box = document.getElementById("import-box");
@@ -1734,6 +1830,7 @@
 
   if (localStorage.getItem(STORAGE_KEY)) {
     document.getElementById("unlock-panel").style.display = "block";
+    refreshBioUI();
   } else {
     document.getElementById("setup-panel").style.display = "block";
   }
