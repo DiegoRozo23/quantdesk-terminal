@@ -606,6 +606,7 @@
                 <div class="card-hd">
                   <div class="card-title">Evolución de Capital</div>
                   <div class="pills" id="pm-eq-pills">
+                    <button class="pill" data-pmeq="1">24H</button>
                     <button class="pill" data-pmeq="7">7D</button>
                     <button class="pill active" data-pmeq="30">30D</button>
                     <button class="pill" data-pmeq="all">ALL</button>
@@ -890,8 +891,15 @@
   };
   const cls = (v) => (Number(v) > 0 ? "pos" : Number(v) < 0 ? "neg" : "");
   const isPurr = (c) => { const s = String(c || "").toUpperCase(); return s === "PURR" || s === "PURR/USDC" || s === "@0"; };
+  const toMs = (v) => {
+    if (!v) return 0;
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n < 1e12 ? n * 1000 : n;
+    const p = Date.parse(v);
+    return Number.isFinite(p) ? p : 0;
+  };
   const localDayKey = (ms) => {
-    const d = new Date(ms);
+    const d = new Date(toMs(ms));
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const fmtHold = (min) => {
@@ -1422,26 +1430,42 @@
       });
     }
     const chron = [...closed]
-      .filter(p => p.last_event_at)
-      .map(p => ({ ts: Math.floor(Date.parse(p.last_event_at) / 1000), pnl: Number(p.realized_pnl || 0) }))
+      .map(p => ({
+        ts: Math.floor(toMs(p.last_event_at) / 1000),
+        startTs: Math.floor(toMs(p.first_entry_at) / 1000),
+        pnl: Number(p.realized_pnl || 0),
+      }))
+      .filter(x => x.ts > 0)
       .sort((a, b) => a.ts - b.ts);
+
     const totReal = chron.reduce((a, x) => a + x.pnl, 0);
     const baseEq = Math.max(0, totalEq - openUpnl - totReal);
     const pts = [];
     let running = baseEq;
+    const nowSec = Math.floor(Date.now() / 1000);
+
     if (chron.length) {
-      pts.push({ time: chron[0].ts - 3600, value: Number(baseEq.toFixed(2)) });
+      const firstStart = Math.min(...chron.map(c => c.startTs || (c.ts - 3600)));
+      const t0 = Math.min(firstStart, chron[0].ts - 1800);
+      pts.push({ time: t0, value: Number(baseEq.toFixed(2)) });
       for (const c of chron) {
         running += c.pnl;
         const last = pts[pts.length - 1];
-        if (last && last.time === c.ts) last.value = Number(running.toFixed(2));
-        else pts.push({ time: c.ts, value: Number(running.toFixed(2)) });
+        if (last && c.ts <= last.time) {
+          last.value = Number(running.toFixed(2));
+        } else {
+          pts.push({ time: c.ts, value: Number(running.toFixed(2)) });
+        }
       }
+    } else {
+      pts.push({ time: nowSec - 3600, value: Number(baseEq.toFixed(2)) });
     }
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (!pts.length || pts[pts.length - 1].time < nowSec) {
+    if (!pts.length || nowSec > pts[pts.length - 1].time) {
       pts.push({ time: nowSec, value: Number(totalEq.toFixed(2)) });
+    } else {
+      pts[pts.length - 1].value = Number(totalEq.toFixed(2));
     }
+
     const cutoff = pmEqRange === "all" ? 0 : (nowSec - Number(pmEqRange) * 86400);
     const filt = cutoff > 0 ? pts.filter(p => p.time >= cutoff) : pts;
     const usePts = filt.length >= 2 ? filt : pts;
@@ -1517,7 +1541,7 @@
     const closedNorm = closed.map(p => ({
       pnl: Number(p.realized_pnl || 0),
       side: String(p.outcome || "").toUpperCase() === "YES" ? "LONG" : "SHORT",
-      ts: p.last_event_at ? Date.parse(p.last_event_at) : Date.now(),
+      ts: toMs(p.last_event_at) || Date.now(),
     }));
     renderCal("pm-cal", "pm-cal-wl", closedNorm, "ts", "pnl");
 
@@ -1763,8 +1787,8 @@
     const q = histQuery.trim().toLowerCase();
     const rows = activeAccount === "poly"
       ? (STATE.poly.closed || []).map(p => ({
-          ts: p.last_event_at ? Date.parse(p.last_event_at) : 0,
-          sym: (p.title || "").length > 38 ? p.title.slice(0, 38) + "..." : (p.title || "—"),
+          ts: toMs(p.last_event_at),
+          sym: shortPolyTitle(p.title),
           side: String(p.outcome || "").toUpperCase(),
           col4: `${(Number(p.avg_price || 0) * 100).toFixed(1)}c -> ${(Number(p.current_price || 0) * 100).toFixed(1)}c`,
           col5: `${Number(p.percent_realized_pnl || 0).toFixed(1)}%`,
