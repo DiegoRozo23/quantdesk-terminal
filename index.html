@@ -229,6 +229,18 @@
     .cal-pos .cal-pnl { color: var(--green); }
     .cal-neg .cal-pnl { color: var(--red); }
 
+    /* Trade Quality (Payoff & Streaks) */
+    .qual-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .qual-box { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: var(--font-mono); }
+    .qual-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--txt-2); }
+    .qual-val { font-size: 14px; font-weight: 700; margin-top: 4px; }
+    .qual-sub { font-size: 10px; color: var(--txt-2); margin-top: 2px; }
+    .ls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .ls-box { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: var(--font-mono); }
+    .ls-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 11px; }
+    @media (max-width: 960px) { .qual-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .qual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ls-grid { grid-template-columns: 1fr; } }
+
     /* Charts View */
     .chart-layout { display: grid; grid-template-columns: 1fr 310px; gap: 14px; align-items: start; }
     .chart-card { padding: 12px 14px; }
@@ -460,6 +472,14 @@
               <div id="hl-brk-bars"></div>
             </div>
           </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">Calidad de Trades (Payoff &amp; Rachas)</div>
+              <span class="mono muted" style="font-size:10px;" id="hl-qual-tag">—</span>
+            </div>
+            <div id="hl-qual-wrap"></div>
+          </div>
         </div>
 
         <!-- Hyro / Bybit Summary -->
@@ -533,6 +553,14 @@
                 </div>
                 <div id="hy-coins-bars"></div>
               </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <div class="card-title">Calidad de Trades (Payoff &amp; Rachas)</div>
+                <span class="mono muted" style="font-size:10px;" id="hy-qual-tag">—</span>
+              </div>
+              <div id="hy-qual-wrap"></div>
             </div>
           </div>
         </div>
@@ -944,6 +972,101 @@
       </div>`).join("") : `<div class="muted mono" style="font-size:11px;">Sin historial</div>`;
   }
 
+  function renderTradeQuality(wrapId, tagId, trades) {
+    // trades: [{ pnl, side, ts }] (any order -> sorted chronologically for streaks)
+    const wrap = document.getElementById(wrapId);
+    const tag = document.getElementById(tagId);
+    if (!wrap) return;
+    if (!trades.length) {
+      if (tag) tag.textContent = "0 trades";
+      wrap.innerHTML = `<div class="muted mono" style="font-size:11px;">Sin trades cerrados aún</div>`;
+      return;
+    }
+    const chron = [...trades].sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
+    const wins = chron.filter(t => t.pnl > 0);
+    const losses = chron.filter(t => t.pnl <= 0);
+    const gw = wins.reduce((a, t) => a + t.pnl, 0);
+    const gl = Math.abs(losses.reduce((a, t) => a + t.pnl, 0));
+    const avgW = wins.length ? gw / wins.length : 0;
+    const avgL = losses.length ? -gl / losses.length : 0;
+    const payoff = avgL < 0 ? avgW / Math.abs(avgL) : (avgW > 0 ? 99.9 : 0);
+    const exp = chron.reduce((a, t) => a + t.pnl, 0) / chron.length;
+    const best = Math.max(...chron.map(t => t.pnl));
+    const worst = Math.min(...chron.map(t => t.pnl));
+
+    let curS = 0, curIsW = null, maxW = 0, maxL = 0, runW = 0, runL = 0;
+    for (const t of chron) {
+      if (t.pnl > 0) {
+        runW += 1; runL = 0;
+        if (runW > maxW) maxW = runW;
+      } else {
+        runL += 1; runW = 0;
+        if (runL > maxL) maxL = runL;
+      }
+    }
+    curIsW = chron.at(-1).pnl > 0;
+    curS = curIsW ? runW : runL;
+
+    const lTr = chron.filter(t => t.side === "LONG");
+    const sTr = chron.filter(t => t.side === "SHORT");
+    const lPnl = lTr.reduce((a, t) => a + t.pnl, 0);
+    const sPnl = sTr.reduce((a, t) => a + t.pnl, 0);
+    const lWr = lTr.length ? (lTr.filter(t => t.pnl > 0).length / lTr.length * 100) : 0;
+    const sWr = sTr.length ? (sTr.filter(t => t.pnl > 0).length / sTr.length * 100) : 0;
+    const maxLS = Math.max(Math.abs(lPnl), Math.abs(sPnl), 1);
+
+    if (tag) tag.textContent = `${chron.length} cerrados · ${wins.length}W / ${losses.length}L`;
+    wrap.innerHTML = `
+      <div class="qual-grid">
+        <div class="qual-box">
+          <div class="qual-lbl">Avg Win</div>
+          <div class="qual-val pos">${fmtUsd(avgW, true)}</div>
+          <div class="qual-sub">${wins.length} ganadores</div>
+        </div>
+        <div class="qual-box">
+          <div class="qual-lbl">Avg Loss</div>
+          <div class="qual-val neg">${fmtUsd(avgL, true)}</div>
+          <div class="qual-sub">${losses.length} perdedores</div>
+        </div>
+        <div class="qual-box">
+          <div class="qual-lbl">Payoff Ratio</div>
+          <div class="qual-val ${payoff >= 1.2 ? "pos" : payoff < 0.8 ? "neg" : ""}">${payoff.toFixed(2)}x</div>
+          <div class="qual-sub">AvgW / AvgL</div>
+        </div>
+        <div class="qual-box">
+          <div class="qual-lbl">Expectancy</div>
+          <div class="qual-val ${cls(exp)}">${fmtUsd(exp, true)}</div>
+          <div class="qual-sub">por trade</div>
+        </div>
+        <div class="qual-box">
+          <div class="qual-lbl">Mejor / Peor</div>
+          <div class="qual-val"><span class="pos">${fmtUsd(best, true)}</span></div>
+          <div class="qual-sub neg">${fmtUsd(worst, true)}</div>
+        </div>
+        <div class="qual-box">
+          <div class="qual-lbl">Racha Actual</div>
+          <div class="qual-val ${curIsW ? "pos" : "neg"}">${curS} ${curIsW ? "W" : "L"}</div>
+          <div class="qual-sub">Max ${maxW}W · ${maxL}L</div>
+        </div>
+      </div>
+      <div class="ls-grid">
+        <div class="ls-box">
+          <div class="ls-top">
+            <span><span class="badge b-long">LONG</span> <span class="muted">${lTr.length} tr · WR ${lWr.toFixed(1)}%</span></span>
+            <b class="${cls(lPnl)}">${fmtUsd(lPnl, true)}</b>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, Math.abs(lPnl) / maxLS * 100).toFixed(1)}%; background:${lPnl >= 0 ? "var(--green)" : "var(--red)"};"></div></div>
+        </div>
+        <div class="ls-box">
+          <div class="ls-top">
+            <span><span class="badge b-short">SHORT</span> <span class="muted">${sTr.length} tr · WR ${sWr.toFixed(1)}%</span></span>
+            <b class="${cls(sPnl)}">${fmtUsd(sPnl, true)}</b>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, Math.abs(sPnl) / maxLS * 100).toFixed(1)}%; background:${sPnl >= 0 ? "var(--green)" : "var(--red)"};"></div></div>
+        </div>
+      </div>`;
+  }
+
   function renderHlOverview() {
     document.getElementById("seg-hl-eq").textContent = fmtUsd(STATE.hlEquity);
     const upnl = STATE.positions.reduce((a, p) => a + p.upnl, 0);
@@ -992,6 +1115,7 @@
     }
     const rows = Object.values(brkMap).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl)).slice(0, 8);
     renderBars("hl-brk-bars", rows);
+    renderTradeQuality("hl-qual-wrap", "hl-qual-tag", grouped.map(g => ({ pnl: g.netPnl, side: g.side, ts: g.time })));
     renderHlEqChart();
   }
 
@@ -1101,6 +1225,7 @@
       cMap[k].pnl += t.pnl || 0; cMap[k].n += 1;
     }
     renderBars("hy-coins-bars", Object.values(cMap).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl)).slice(0, 8));
+    renderTradeQuality("hy-qual-wrap", "hy-qual-tag", closed.map(t => ({ pnl: t.pnl || 0, side: t.side, ts: t.ts })));
   }
 
   // ================= CHARTS & ORDERS (STRICTLY ACTIVE ACCOUNT) =================
