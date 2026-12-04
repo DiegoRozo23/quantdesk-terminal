@@ -726,6 +726,8 @@
   const HL_URL = "https://api.hyperliquid.xyz/info";
   const STORAGE_KEY = "quantdesk_enc_v1";
   const BIO_KEY = "quantdesk_bio_v1";
+  const SESS_KEY = "quantdesk_sess_v1";
+  const SESS_TTL_MS = 30 * 60 * 1000; // 30 minutos sin volver a pedir huella/contraseña
 
   let CFG = null;          // { hlAddr, hyroUrl, hyroTok }
   let SESSION_PASS = null;
@@ -1583,17 +1585,29 @@
   };
 
   // ================= SESSION & EVENTS =================
+  function touchSession() {
+    if (!SESSION_PASS) return;
+    try {
+      localStorage.setItem(SESS_KEY, JSON.stringify({ p: btoa(unescape(encodeURIComponent(SESSION_PASS))), exp: Date.now() + SESS_TTL_MS }));
+    } catch (_) {}
+  }
+
   async function enterApp(cfg, pass) {
     CFG = cfg; SESSION_PASS = pass;
+    touchSession();
     document.getElementById("lock-screen").style.display = "none";
     document.getElementById("app").style.display = "flex";
     await refreshAll();
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(refreshAll, 20000);
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === "visible") touchSession();
+      refreshAll();
+    }, 20000);
   }
 
-  function lockApp() {
+  function lockApp(autoPromptBio = false) {
     CFG = null; SESSION_PASS = null;
+    localStorage.removeItem(SESS_KEY);
     if (pollTimer) clearInterval(pollTimer);
     document.getElementById("app").style.display = "none";
     document.getElementById("lock-screen").style.display = "flex";
@@ -1601,13 +1615,29 @@
     document.getElementById("setup-panel").style.display = "none";
     document.getElementById("unlock-pass").value = "";
     refreshBioUI();
+    if (autoPromptBio && localStorage.getItem(BIO_KEY)) {
+      setTimeout(() => triggerBioUnlock(true), 150);
+    }
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && SESSION_PASS) {
+      try {
+        const s = JSON.parse(localStorage.getItem(SESS_KEY) || "null");
+        if (!s || Date.now() > s.exp) {
+          lockApp(true);
+        } else {
+          touchSession();
+        }
+      } catch (_) {}
+    }
+  });
 
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
   document.getElementById("btn-refresh").addEventListener("click", refreshAll);
   document.getElementById("btn-open-cfg").addEventListener("click", openConfigModal);
   document.getElementById("btn-close-cfg").addEventListener("click", () => document.getElementById("cfg-modal").classList.remove("open"));
-  document.getElementById("btn-lock").addEventListener("click", lockApp);
+  document.getElementById("btn-lock").addEventListener("click", () => lockApp(false));
 
   document.querySelectorAll("#eq-tf-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#eq-tf-pills .pill").forEach(x => x.classList.remove("active"));
@@ -1668,6 +1698,7 @@
     if (confirm("¿Borrar configuración cifrada de este navegador?")) {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(BIO_KEY);
+      localStorage.removeItem(SESS_KEY);
       location.reload();
     }
   });
@@ -1707,11 +1738,11 @@
     refreshBioUI();
   });
 
-  document.getElementById("btn-bio-unlock").addEventListener("click", async () => {
+  async function triggerBioUnlock(silent = false) {
     const err = document.getElementById("unlock-err");
     try {
       const bio = JSON.parse(localStorage.getItem(BIO_KEY) || "null");
-      if (!bio?.credId || !bio?.wrapped) throw new Error("Huella no configurada");
+      if (!bio?.credId || !bio?.wrapped) return;
       err.textContent = "";
       const assertion = await navigator.credentials.get({
         publicKey: {
@@ -1722,14 +1753,15 @@
           timeout: 60000,
         },
       });
-      if (!assertion) throw new Error("Verificación cancelada");
+      if (!assertion) return;
       const dec = await decryptObj(bio.wrapped, `${bio.credId}:${location.hostname}`);
       const cfg = await decryptObj(localStorage.getItem(STORAGE_KEY), dec.p);
       enterApp(cfg, dec.p);
     } catch (e) {
-      err.textContent = "Huella cancelada o no reconocida. Usa tu contraseña.";
+      if (!silent) err.textContent = "Huella cancelada o no reconocida. Usa tu contraseña.";
     }
-  });
+  }
+  document.getElementById("btn-bio-unlock").addEventListener("click", () => triggerBioUnlock(false));
   document.getElementById("btn-toggle-import").addEventListener("click", () => {
     const box = document.getElementById("import-box");
     box.style.display = box.style.display === "none" ? "block" : "none";
@@ -1828,12 +1860,30 @@
     }
   });
 
-  if (localStorage.getItem(STORAGE_KEY)) {
+  (async () => {
+    const encBlob = localStorage.getItem(STORAGE_KEY);
+    if (!encBlob) {
+      document.getElementById("setup-panel").style.display = "block";
+      return;
+    }
+    // Si estuvo abierta hace menos de 30 minutos -> entrar directo sin pedir huella ni contraseña
+    try {
+      const sess = JSON.parse(localStorage.getItem(SESS_KEY) || "null");
+      if (sess && sess.p && Date.now() <= sess.exp) {
+        const pass = decodeURIComponent(escape(atob(sess.p)));
+        const cfg = await decryptObj(encBlob, pass);
+        enterApp(cfg, pass);
+        return;
+      }
+    } catch (_) {}
+    localStorage.removeItem(SESS_KEY);
     document.getElementById("unlock-panel").style.display = "block";
     refreshBioUI();
-  } else {
-    document.getElementById("setup-panel").style.display = "block";
-  }
+    // Si la huella está activa -> pedirla automáticamente por defecto
+    if (localStorage.getItem(BIO_KEY)) {
+      setTimeout(() => triggerBioUnlock(true), 180);
+    }
+  })();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 })();
 </script>
