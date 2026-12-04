@@ -548,6 +548,38 @@
     .day-neg .day-pnl { color: var(--red); }
     .day-n { font-size: 10px; color: var(--txt-2); margin-top: 1px; }
 
+    /* Two-Account Institutional Workspace Switcher */
+    .acct-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .acct-card {
+      background: linear-gradient(180deg, rgba(20, 24, 34, 0.96), rgba(13, 16, 23, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+    }
+    .acct-card:hover { border-color: rgba(245, 166, 35, 0.45); }
+    .acct-card.active {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 1px rgba(245, 166, 35, 0.25), 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .acct-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .acct-name { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--txt-0); }
+    .acct-tag { font-family: var(--font-mono); font-size: 10px; padding: 2px 7px; border-radius: 4px; background: var(--bg-3); color: var(--txt-2); border: 1px solid var(--border); }
+    .acct-card.active .acct-tag { color: var(--amber); border-color: rgba(245, 166, 35, 0.4); }
+    .acct-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .acct-eq { font-family: var(--font-mono); font-size: 22px; font-weight: 700; color: var(--txt-0); }
+    .acct-sub { font-family: var(--font-mono); font-size: 11px; color: var(--txt-2); }
+    .acct-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); }
+    .acct-act-btn {
+      background: var(--bg-2); border: 1px solid var(--border); color: var(--txt-1);
+      border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .acct-act-btn:hover { border-color: var(--amber); color: var(--txt-0); background: var(--bg-3); }
+    .rail-sec { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--txt-2); padding: 10px 10px 4px; }
+    @media (max-width: 760px) { .acct-switcher { grid-template-columns: 1fr; } }
+
     /* Mobile Bottom Nav */
     .mobile-nav {
       display: none;
@@ -669,16 +701,21 @@
         <div class="brand-title">QUANT DESK</div>
       </div>
       <nav class="rail-nav">
-        <button class="nav-btn active" data-view="overview">📊 Resumen</button>
-        <button class="nav-btn" data-view="charts">🕯️ Velas &amp; Órdenes</button>
-        <button class="nav-btn" data-view="trades">📜 Últimos Trades</button>
-        <button class="nav-btn" data-view="hyro">🛡️ Hyro Challenge</button>
-        <button class="nav-btn" data-view="settings">⚙️ Config &amp; Sync</button>
+        <div class="rail-sec">Hyperliquid</div>
+        <button class="nav-btn active" data-view="overview">Resumen HL</button>
+        <button class="nav-btn" onclick="openAccountCharts('hl')">Velas &amp; Órdenes</button>
+        <button class="nav-btn" data-view="trades">Últimos Trades</button>
+        <div class="rail-sec">HyroTrader / Bybit</div>
+        <button class="nav-btn" data-view="hyro">Resumen Hyro</button>
+        <button class="nav-btn" onclick="openAccountCharts('hyro')">Velas &amp; Órdenes</button>
+        <button class="nav-btn" onclick="openHyroTrades()">Últimos Trades</button>
+        <div class="rail-sec">Sistema</div>
+        <button class="nav-btn" data-view="settings">Config &amp; Sync</button>
       </nav>
       <div class="rail-foot">
         <div class="live-pill"><span class="live-dot"></span><span id="sync-status">Conectando...</span></div>
         <div class="mono" id="rail-wallet" style="font-size:10px;">—</div>
-        <button class="btn btn-sm" id="btn-lock-now">🔒 Bloquear</button>
+        <button class="btn btn-sm" id="btn-lock-now">Bloquear</button>
       </div>
     </aside>
 
@@ -710,6 +747,41 @@
       </header>
 
       <main class="content">
+        <!-- TWO-ACCOUNT INSTITUTIONAL WORKSPACE SWITCHER -->
+        <div class="acct-switcher" id="acct-switcher">
+          <div class="acct-card active" id="acct-card-hl" onclick="switchView('overview')">
+            <div class="acct-top">
+              <span class="acct-name">Hyperliquid</span>
+              <span class="acct-tag">PERPS + XYZ</span>
+            </div>
+            <div class="acct-mid">
+              <span class="acct-eq" id="ac-hl-eq">$—</span>
+              <span class="acct-sub" id="ac-hl-sub">Flotante: — · Expo: —</span>
+            </div>
+            <div class="acct-actions" onclick="event.stopPropagation()">
+              <button class="acct-act-btn" onclick="switchView('overview')">Resumen</button>
+              <button class="acct-act-btn" onclick="openAccountCharts('hl')">Velas &amp; Órdenes</button>
+              <button class="acct-act-btn" onclick="switchView('trades')">Últimos Trades</button>
+            </div>
+          </div>
+
+          <div class="acct-card" id="acct-card-hyro" onclick="switchView('hyro')">
+            <div class="acct-top">
+              <span class="acct-name">HyroTrader / Bybit</span>
+              <span class="acct-tag" id="ac-hyro-tag">EVAL $10K</span>
+            </div>
+            <div class="acct-mid">
+              <span class="acct-eq" id="ac-hyro-eq">Sin puente</span>
+              <span class="acct-sub" id="ac-hyro-sub">Hoy: — · Colchón: —</span>
+            </div>
+            <div class="acct-actions" onclick="event.stopPropagation()">
+              <button class="acct-act-btn" onclick="switchView('hyro')">Resumen</button>
+              <button class="acct-act-btn" onclick="openAccountCharts('hyro')">Velas &amp; Órdenes</button>
+              <button class="acct-act-btn" onclick="openHyroTrades()">Últimos Trades</button>
+            </div>
+          </div>
+        </div>
+
         <!-- ========== VIEW 1: OVERVIEW ========== -->
         <section id="view-overview" class="view active">
           <div class="kpi-grid">
@@ -868,8 +940,8 @@
                   <button class="pill-btn active" data-tf="1h">1H</button>
                   <button class="pill-btn" data-tf="4h">4H</button>
                   <button class="pill-btn" data-tf="1d">1D</button>
-                  <button class="pill-btn" id="btn-chart-reset" title="Auto-escala y encuadrar">⊡</button>
-                  <button class="pill-btn" id="btn-chart-fs" title="Pantalla completa">⛶</button>
+                  <button class="pill-btn" id="btn-chart-reset" title="Auto-escala y encuadrar">FIT</button>
+                  <button class="pill-btn" id="btn-chart-fs" title="Pantalla completa">FS</button>
                 </div>
               </div>
               <div class="tv-subbar" id="ind-preset-bar">
@@ -944,17 +1016,17 @@
               <div class="tf-bar" id="tf-tr-strat" style="gap:6px;">
                 <span class="mono muted" style="font-size:10px; text-transform:uppercase;">Estrategia:</span>
                 <button class="pill-btn active" data-val="all">Todas</button>
-                <button class="pill-btn" data-val="V2 4H">⚡ V2 4H</button>
-                <button class="pill-btn" data-val="Wick 15m">🕯️ Wick 15m</button>
-                <button class="pill-btn" data-val="P4A Metales">🪙 P4A Metales</button>
-                <button class="pill-btn" data-val="P4B Stocks">📈 P4B Stocks</button>
-                <button class="pill-btn" data-val="P7 W1">🪜 P7 W1</button>
+                <button class="pill-btn" data-val="V2 4H">V2 4H</button>
+                <button class="pill-btn" data-val="Wick 15m">Wick 15m</button>
+                <button class="pill-btn" data-val="P4A Metales">P4A Metales</button>
+                <button class="pill-btn" data-val="P4B Stocks">P4B Stocks</button>
+                <button class="pill-btn" data-val="P7 W1">P7 W1</button>
               </div>
               <div class="tf-bar" style="gap:10px;">
                 <div class="tf-bar" id="tf-tr-res">
                   <button class="pill-btn active" data-val="all">Todos</button>
-                  <button class="pill-btn" data-val="win">🟢 Ganadores</button>
-                  <button class="pill-btn" data-val="loss">🔴 Perdedores</button>
+                  <button class="pill-btn" data-val="win">Ganadores</button>
+                  <button class="pill-btn" data-val="loss">Perdedores</button>
                 </div>
                 <div class="tf-bar" id="tf-tr-side">
                   <button class="pill-btn active" data-val="all">L+S</button>
@@ -1101,7 +1173,7 @@
               </div>
             </div>
 
-            <div class="card" style="margin-top:14px;">
+            <div class="card" id="hyro-closed-card" style="margin-top:14px;">
               <div class="card-hd">
                 <div class="card-title">Últimos Trades Cerrados Hyro</div>
                 <span class="mono sub" id="h-closed-cnt" style="font-size:11px;">0 trades</span>
@@ -1144,7 +1216,7 @@
               <div class="field"><textarea id="export-blob" rows="4" readonly></textarea></div>
               <div style="display:flex; gap:8px;">
                 <button class="btn" id="btn-copy-blob">Copiar Código Cifrado</button>
-                <button class="btn" id="btn-lock-2">🔒 Bloquear Ahora</button>
+                <button class="btn" id="btn-lock-2">Bloquear Ahora</button>
               </div>
             </div>
           </div>
@@ -1155,11 +1227,11 @@
 
   <!-- Mobile Bottom Navigation -->
   <nav class="mobile-nav" id="mobile-nav">
-    <button class="mnav-btn active" data-view="overview"><span class="mnav-ico">📊</span><span>Resumen</span></button>
-    <button class="mnav-btn" data-view="charts"><span class="mnav-ico">🕯️</span><span>Velas</span></button>
-    <button class="mnav-btn" data-view="trades"><span class="mnav-ico">📜</span><span>Trades</span></button>
-    <button class="mnav-btn" data-view="hyro"><span class="mnav-ico">🛡️</span><span>Hyro</span></button>
-    <button class="mnav-btn" data-view="settings"><span class="mnav-ico">⚙️</span><span>Config</span></button>
+    <button class="mnav-btn active" data-view="overview"><span class="mnav-ico mono" style="font-size:11px;font-weight:700;">HL</span><span>Hyperliquid</span></button>
+    <button class="mnav-btn" data-view="hyro"><span class="mnav-ico mono" style="font-size:11px;font-weight:700;">HY</span><span>Hyro</span></button>
+    <button class="mnav-btn" data-view="charts"><span class="mnav-ico mono" style="font-size:11px;font-weight:700;">TV</span><span>Velas</span></button>
+    <button class="mnav-btn" data-view="trades"><span class="mnav-ico mono" style="font-size:11px;font-weight:700;">TR</span><span>Trades</span></button>
+    <button class="mnav-btn" data-view="settings"><span class="mnav-ico mono" style="font-size:11px;font-weight:700;">CFG</span><span>Config</span></button>
   </nav>
 
 <script>
@@ -1494,6 +1566,11 @@
     upEl.textContent = fmtUsd(totUpnl, true);
     upEl.className = `tele-val ${cls(totUpnl)}`;
     document.getElementById("t-hl-lev").textContent = `${lev.toFixed(2)}x`;
+    const acHlEq = document.getElementById("ac-hl-eq");
+    if (acHlEq) {
+      acHlEq.textContent = fmtUsd(STATE.hlEquity);
+      document.getElementById("ac-hl-sub").innerHTML = `Flotante: <b class="${cls(totUpnl)}">${fmtUsd(totUpnl, true)}</b> · Expo: ${lev.toFixed(2)}x · ${STATE.positions.length} pos`;
+    }
 
     document.getElementById("k-eq").textContent = fmtUsd(STATE.hlEquity);
     document.getElementById("k-eq-break").textContent = STATE.isUnified
@@ -1726,7 +1803,7 @@
       else if (isW === streakType) streak++;
       else break;
     }
-    document.getElementById("streak-badge").textContent = streak ? `Racha: ${streakType ? "🔥" : "❄️"} ${streak} ${streakType ? "verdes" : "rojos"}` : "—";
+    document.getElementById("streak-badge").textContent = streak ? `Racha: ${streak} ${streakType ? "verdes" : "rojos"}` : "—";
     document.getElementById("pay-boxes").innerHTML = `
       <div class="stat-box">
         <div class="stat-box-lbl">Avg Win / Avg Loss</div>
@@ -1809,8 +1886,8 @@
       curChartSym = list[0];
     }
     sel.innerHTML = list.map(s => {
-      const tag = isHyroSym(s) ? (hPosSet.has(s) ? "🛡️● " : "🛡️⏳ ") : (posSet.has(s) ? "● " : "⏳ ");
-      const lbl = isHyroSym(s) ? `HYRO ${stripHyroSym(s).replace("USDT", "")}` : s;
+      const tag = isHyroSym(s) ? (hPosSet.has(s) ? "[HYRO] " : "[HYRO ORD] ") : (posSet.has(s) ? "[HL] " : "[HL ORD] ");
+      const lbl = isHyroSym(s) ? stripHyroSym(s).replace("USDT", "") : s;
       return `<option value="${s}" ${s === curChartSym ? "selected" : ""}>${tag}${lbl}</option>`;
     }).join("");
   }
@@ -1845,7 +1922,7 @@
       }).join("");
     }
     if (hPosList.length) {
-      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:8px 4px 2px;">🛡️ Hyro Posiciones (${hPosList.length})</div>`;
+      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:8px 4px 2px;">Hyro Posiciones (${hPosList.length})</div>`;
       html += hPosList.map(p => {
         const key = `HYRO:${p.symbol}`;
         return `<div class="wl-row ${key === curChartSym ? 'active' : ''}" onclick="openSymbolChart('${key}')">
@@ -1855,7 +1932,7 @@
       }).join("");
     }
     if (hOrdOnly.length) {
-      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:6px 4px 2px;">🛡️ Hyro Órdenes (${hOrdOnly.length})</div>`;
+      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:6px 4px 2px;">Hyro Órdenes (${hOrdOnly.length})</div>`;
       html += hOrdOnly.map(s => {
         const key = `HYRO:${s}`;
         const cnt = (STATE.hyro?.open_orders || []).filter(o => o.symbol === s).length;
@@ -1932,7 +2009,7 @@
       const hp = (STATE.hyro?.positions || []).find(p => p.symbol === raw);
       if (hp) {
         det.innerHTML = `
-          <div><span class="badge">🛡️ HYRO ${hp.trigger || hp.pillar || "V2"}</span> <span class="badge ${hp.side === 'LONG' ? 'b-long' : 'b-short'}">${hp.side}</span> <b>${hp.size}</b> (${fmtUsd(hp.notional || 0)})</div>
+          <div><span class="badge">HYRO ${hp.trigger || hp.pillar || "V2"}</span> <span class="badge ${hp.side === 'LONG' ? 'b-long' : 'b-short'}">${hp.side}</span> <b>${hp.size}</b> (${fmtUsd(hp.notional || 0)})</div>
           <div style="margin-top:6px;">Entry: <b class="amb">${fmtPx(hp.entry_px)}</b> · SL: <b class="neg">${hp.sl_px > 0 ? fmtPx(hp.sl_px) : "—"}</b> · uPnL: <b class="${cls(hp.upnl)}">${fmtUsd(hp.upnl, true)}</b></div>`;
       } else {
         det.textContent = "Sin posición abierta en Hyro para este activo.";
@@ -2297,11 +2374,11 @@
     for (const t of all) sCounts[t.tag] = (sCounts[t.tag] || 0) + 1;
     const stratLabels = {
       "all": `Todas (${all.length})`,
-      "V2 4H": `⚡ V2 4H (${sCounts["V2 4H"] || 0})`,
-      "Wick 15m": `🕯️ Wick 15m (${sCounts["Wick 15m"] || 0})`,
-      "P4A Metales": `🪙 P4A Metales (${sCounts["P4A Metales"] || 0})`,
-      "P4B Stocks": `📈 P4B Stocks (${sCounts["P4B Stocks"] || 0})`,
-      "P7 W1": `🪜 P7 W1 (${sCounts["P7 W1"] || 0})`,
+      "V2 4H": `V2 4H (${sCounts["V2 4H"] || 0})`,
+      "Wick 15m": `Wick 15m (${sCounts["Wick 15m"] || 0})`,
+      "P4A Metales": `P4A Metales (${sCounts["P4A Metales"] || 0})`,
+      "P4B Stocks": `P4B Stocks (${sCounts["P4B Stocks"] || 0})`,
+      "P7 W1": `P7 W1 (${sCounts["P7 W1"] || 0})`,
     };
     document.querySelectorAll("#tf-tr-strat .pill-btn").forEach(b => {
       if (stratLabels[b.dataset.val]) b.textContent = stratLabels[b.dataset.val];
@@ -2423,7 +2500,7 @@
     const heatUsd = risk.open_heat_usd || 0;
     heatEl.textContent = `${fmtUsd(heatUsd)} (${(risk.open_heat_pct || 0).toFixed(2)}%)`;
     heatEl.className = `kpi-num ${(risk.no_sl_count || 0) > 0 ? "neg" : (risk.open_heat_pct || 0) > 2.5 ? "amb" : ""}`;
-    document.getElementById("h-lev").textContent = `Expo ${(risk.gross_leverage || 0).toFixed(2)}x · ${(risk.no_sl_count || 0) > 0 ? "⚠️ " + risk.no_sl_count + " SIN SL" : "SL OK ✅"}`;
+    document.getElementById("h-lev").textContent = `Expo ${(risk.gross_leverage || 0).toFixed(2)}x · ${(risk.no_sl_count || 0) > 0 ? risk.no_sl_count + " SIN SL" : "SL OK"}`;
 
     const wrEl = document.getElementById("h-wr");
     wrEl.textContent = `${(st.win_rate || 0).toFixed(1)}% · PF ${(st.profit_factor || 0).toFixed(2)}`;
@@ -2438,9 +2515,16 @@
 
     // Status badge + 3 progress bars
     const stBadge = document.getElementById("h-status-badge");
-    if (rules.halted_today) { stBadge.textContent = "🛑 HALT HOY"; stBadge.style.color = "var(--red)"; }
-    else if (rules.consistency_locked) { stBadge.textContent = "🔒 CONSISTENCIA"; stBadge.style.color = "var(--amber)"; }
-    else { stBadge.textContent = "🟢 BOT ACTIVO"; stBadge.style.color = "var(--green)"; }
+    if (rules.halted_today) { stBadge.textContent = "HALT HOY"; stBadge.style.color = "var(--red)"; }
+    else if (rules.consistency_locked) { stBadge.textContent = "CONSISTENCIA"; stBadge.style.color = "var(--amber)"; }
+    else { stBadge.textContent = "BOT ACTIVO"; stBadge.style.color = "var(--green)"; }
+
+    const acHyEq = document.getElementById("ac-hyro-eq");
+    if (acHyEq) {
+      acHyEq.textContent = fmtUsd(eq);
+      document.getElementById("ac-hyro-sub").innerHTML = `Hoy: <b class="${cls(h.daily_pnl)}">${fmtUsd(h.daily_pnl, true)}</b> · Colchón: ${fmtUsd(staticCush)} · ${positions.length} pos`;
+      document.getElementById("ac-hyro-tag").textContent = rules.halted_today ? "HALT" : "EVAL $10K · LIVE";
+    }
 
     const goalPct = Math.max(0, Math.min(100, (totPnl / 1000) * 100));
     const dayLossPct = Math.max(0, Math.min(100, (-Math.min(0, h.daily_pnl || 0) / 300) * 100));
@@ -2522,10 +2606,10 @@
         <td class="num-r">${fmtUsd(p.notional || 0)}</td>
         <td class="num-r">${fmtPx(p.entry_px)}</td>
         <td class="num-r">${fmtPx(p.mark_px || p.entry_px)}</td>
-        <td class="num-r">${p.sl_px > 0 ? fmtPx(p.sl_px) : '<span class="neg">⚠️ SIN SL</span>'}</td>
+        <td class="num-r">${p.sl_px > 0 ? fmtPx(p.sl_px) : '<span class="neg">SIN SL</span>'}</td>
         <td class="num-r ${(p.risk_usd || 0) > 150 ? "amb" : ""}">${fmtUsd(p.risk_usd || 0)}</td>
         <td class="num-r ${cls(p.upnl)}"><b>${fmtUsd(p.upnl, true)}</b></td>
-        <td class="num-r"><button class="btn btn-sm" onclick="openSymbolChart('HYRO:${p.symbol}')">📈</button></td>
+        <td class="num-r"><button class="btn btn-sm" onclick="openSymbolChart('HYRO:${p.symbol}')">Ver</button></td>
       </tr>`).join("") : `<tr><td colspan="10" class="muted">Sin posiciones abiertas</td></tr>`;
 
     // Órdenes Activas Hyro
@@ -2540,7 +2624,7 @@
         <td class="num-r mono">${o.qty}</td>
         <td class="num-r">${fmtUsd(o.notional || (o.price * o.qty))}</td>
         <td>${o.reduce_only ? '<span class="amb">RO</span>' : '<span class="sub">Open</span>'}</td>
-        <td class="num-r"><button class="btn btn-sm" onclick="openSymbolChart('HYRO:${o.symbol}')">📈</button></td>
+        <td class="num-r"><button class="btn btn-sm" onclick="openSymbolChart('HYRO:${o.symbol}')">Ver</button></td>
       </tr>`).join("") : `<tr><td colspan="8" class="muted">Sin órdenes activas en Bybit</td></tr>`;
 
     // Últimos Trades Cerrados Hyro
@@ -2564,8 +2648,31 @@
   window.switchView = (name) => {
     document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${name}`));
     document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+    const hlCard = document.getElementById("acct-card-hl");
+    const hyCard = document.getElementById("acct-card-hyro");
+    if (hlCard && hyCard) {
+      const isHy = name === "hyro" || (name === "charts" && isHyroSym(curChartSym));
+      hlCard.classList.toggle("active", !isHy && name !== "settings");
+      hyCard.classList.toggle("active", isHy);
+    }
     if (name === "charts") setTimeout(loadCandleChart, 50);
     if (name === "overview") setTimeout(() => { renderEquityChart(); renderProAnalytics(); }, 50);
+  };
+
+  window.openAccountCharts = (acct) => {
+    const list = getActiveSymbols();
+    const target = acct === "hyro"
+      ? (list.find(s => isHyroSym(s)) || "HYRO:BTCUSDT")
+      : (list.find(s => !isHyroSym(s)) || "BTC");
+    openSymbolChart(target);
+  };
+
+  window.openHyroTrades = () => {
+    switchView("hyro");
+    setTimeout(() => {
+      const el = document.getElementById("hyro-closed-card");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
   };
 
   async function enterApp(cfg, pass) {
