@@ -1,4 +1,4 @@
-const CACHE_NAME = "quantdesk-pwa-v17";
+const CACHE_NAME = "quantdesk-pwa-v18";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
