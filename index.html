@@ -1069,9 +1069,34 @@
                       <th class="num-r">Stop Loss</th>
                       <th class="num-r">Riesgo SL</th>
                       <th class="num-r">uPnL</th>
+                      <th class="num-r">Gráfico</th>
                     </tr>
                   </thead>
-                  <tbody id="h-pos-body"><tr><td colspan="9" class="muted">Sin posiciones</td></tr></tbody>
+                  <tbody id="h-pos-body"><tr><td colspan="10" class="muted">Sin posiciones</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:14px;">
+              <div class="card-hd">
+                <div class="card-title">Órdenes Activas Hyro (<span id="h-ord-cnt2">0</span>)</div>
+                <span class="mono sub" style="font-size:11px;">Límites, SL y TP en Bybit</span>
+              </div>
+              <div class="tbl-wrap" style="max-height:280px; overflow-y:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Símbolo</th>
+                      <th>Lado</th>
+                      <th>Tipo</th>
+                      <th class="num-r">Precio</th>
+                      <th class="num-r">Qty</th>
+                      <th class="num-r">Nocional</th>
+                      <th>Reduce</th>
+                      <th class="num-r">Gráfico</th>
+                    </tr>
+                  </thead>
+                  <tbody id="h-ord-body"><tr><td colspan="8" class="muted">Sin órdenes activas</td></tr></tbody>
                 </table>
               </div>
             </div>
@@ -1218,8 +1243,18 @@
     return avgD === 0 ? 100 : 100 - 100 / (1 + avgU / avgD);
   }
 
+  const isHyroSym = (sym) => typeof sym === "string" && sym.startsWith("HYRO:");
+  const stripHyroSym = (sym) => isHyroSym(sym) ? sym.slice(5) : sym;
+
   // Auto-detect which strategy owns this symbol based on live positions & orders
   function detectStrategyMode(sym) {
+    if (isHyroSym(sym)) {
+      const raw = stripHyroSym(sym);
+      const hp = (STATE.hyro?.positions || []).find(p => p.symbol === raw);
+      const ho = (STATE.hyro?.open_orders || []).filter(o => o.symbol === raw && !o.reduce_only);
+      if (hp?.pillar === "WICK15" || ho.length >= 2) return { mode: "wick", tf: "15m", label: "Hyro Wick 15m" };
+      return { mode: "v2", tf: "4h", label: "Hyro V2 4H" };
+    }
     const pos = STATE.positions.find(p => p.coin === sym);
     const ords = STATE.orders.filter(o => o.coin === sym);
     const limBuys = ords.filter(o => !o.reduceOnly && o.side === "B");
@@ -1757,7 +1792,11 @@
   function getActiveSymbols() {
     const posCoins = STATE.positions.map(p => p.coin);
     const ordCoins = [...new Set(STATE.orders.map(o => o.coin))].filter(c => !posCoins.includes(c));
-    const list = [...posCoins, ...ordCoins];
+    const hlList = [...posCoins, ...ordCoins];
+    const hPos = (STATE.hyro?.positions || []).map(p => `HYRO:${p.symbol}`);
+    const hPosSet = new Set(hPos);
+    const hOrd = [...new Set((STATE.hyro?.open_orders || []).map(o => `HYRO:${o.symbol}`))].filter(s => !hPosSet.has(s));
+    const list = [...hlList, ...hPos, ...hOrd];
     return list.length ? list : ["BTC"];
   }
 
@@ -1765,12 +1804,14 @@
     const sel = document.getElementById("chart-sym-select");
     const list = getActiveSymbols();
     const posSet = new Set(STATE.positions.map(p => p.coin));
+    const hPosSet = new Set((STATE.hyro?.positions || []).map(p => `HYRO:${p.symbol}`));
     if (!curChartSym || !list.includes(curChartSym)) {
       curChartSym = list[0];
     }
     sel.innerHTML = list.map(s => {
-      const tag = posSet.has(s) ? "● " : "⏳ ";
-      return `<option value="${s}" ${s === curChartSym ? "selected" : ""}>${tag}${s}</option>`;
+      const tag = isHyroSym(s) ? (hPosSet.has(s) ? "🛡️● " : "🛡️⏳ ") : (posSet.has(s) ? "● " : "⏳ ");
+      const lbl = isHyroSym(s) ? `HYRO ${stripHyroSym(s).replace("USDT", "")}` : s;
+      return `<option value="${s}" ${s === curChartSym ? "selected" : ""}>${tag}${lbl}</option>`;
     }).join("");
   }
 
@@ -1780,10 +1821,13 @@
     const posList = STATE.positions;
     const posSet = new Set(posList.map(p => p.coin));
     const ordOnly = [...new Set(STATE.orders.map(o => o.coin))].filter(c => !posSet.has(c));
+    const hPosList = STATE.hyro?.positions || [];
+    const hPosSet = new Set(hPosList.map(p => p.symbol));
+    const hOrdOnly = [...new Set((STATE.hyro?.open_orders || []).map(o => o.symbol))].filter(c => !hPosSet.has(c));
 
     let html = "";
     if (posList.length) {
-      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:2px 4px;">Posiciones (${posList.length})</div>`;
+      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:2px 4px;">HL Posiciones (${posList.length})</div>`;
       html += posList.map(p => `
         <div class="wl-row ${p.coin === curChartSym ? 'active' : ''}" onclick="openSymbolChart('${p.coin}')">
           <span><b>${p.coin}</b> <span class="badge ${p.side === 'LONG' ? 'b-long' : 'b-short'}" style="font-size:9px;">${p.side[0]}</span></span>
@@ -1791,11 +1835,32 @@
         </div>`).join("");
     }
     if (ordOnly.length) {
-      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:6px 4px 2px;">Órdenes en espera (${ordOnly.length})</div>`;
+      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:6px 4px 2px;">HL Órdenes (${ordOnly.length})</div>`;
       html += ordOnly.map(s => {
         const cnt = STATE.orders.filter(o => o.coin === s).length;
         return `<div class="wl-row ${s === curChartSym ? 'active' : ''}" onclick="openSymbolChart('${s}')">
           <span><b>${s}</b></span>
+          <span class="sub">${cnt} ord</span>
+        </div>`;
+      }).join("");
+    }
+    if (hPosList.length) {
+      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:8px 4px 2px;">🛡️ Hyro Posiciones (${hPosList.length})</div>`;
+      html += hPosList.map(p => {
+        const key = `HYRO:${p.symbol}`;
+        return `<div class="wl-row ${key === curChartSym ? 'active' : ''}" onclick="openSymbolChart('${key}')">
+          <span><b>${p.symbol.replace("USDT", "")}</b> <span class="badge ${p.side === 'LONG' ? 'b-long' : 'b-short'}" style="font-size:9px;">${p.side[0]}</span></span>
+          <span class="${cls(p.upnl)}"><b>${fmtUsd(p.upnl, true)}</b></span>
+        </div>`;
+      }).join("");
+    }
+    if (hOrdOnly.length) {
+      html += `<div class="mono muted" style="font-size:9px; text-transform:uppercase; padding:6px 4px 2px;">🛡️ Hyro Órdenes (${hOrdOnly.length})</div>`;
+      html += hOrdOnly.map(s => {
+        const key = `HYRO:${s}`;
+        const cnt = (STATE.hyro?.open_orders || []).filter(o => o.symbol === s).length;
+        return `<div class="wl-row ${key === curChartSym ? 'active' : ''}" onclick="openSymbolChart('${key}')">
+          <span><b>${s.replace("USDT", "")}</b></span>
           <span class="sub">${cnt} ord</span>
         </div>`;
       }).join("");
@@ -1829,7 +1894,14 @@
       loadCandleChart();
       return;
     }
-    const mid = parseFloat(STATE.mids[curChartSym] || 0);
+    let mid = 0;
+    if (isHyroSym(curChartSym)) {
+      const raw = stripHyroSym(curChartSym);
+      const hp = (STATE.hyro?.positions || []).find(p => p.symbol === raw);
+      mid = parseFloat(hp?.mark_px || 0);
+    } else {
+      mid = parseFloat(STATE.mids[curChartSym] || 0);
+    }
     if (mid > 0) {
       const lb = { ...lastBars[lastBars.length - 1] };
       lb.close = mid;
@@ -1853,8 +1925,29 @@
   }
 
   function renderChartSidePanel() {
-    const pos = STATE.positions.find(p => p.coin === curChartSym);
     const det = document.getElementById("chart-pos-detail");
+    const ob = document.getElementById("chart-ord-body");
+    if (isHyroSym(curChartSym)) {
+      const raw = stripHyroSym(curChartSym);
+      const hp = (STATE.hyro?.positions || []).find(p => p.symbol === raw);
+      if (hp) {
+        det.innerHTML = `
+          <div><span class="badge">🛡️ HYRO ${hp.trigger || hp.pillar || "V2"}</span> <span class="badge ${hp.side === 'LONG' ? 'b-long' : 'b-short'}">${hp.side}</span> <b>${hp.size}</b> (${fmtUsd(hp.notional || 0)})</div>
+          <div style="margin-top:6px;">Entry: <b class="amb">${fmtPx(hp.entry_px)}</b> · SL: <b class="neg">${hp.sl_px > 0 ? fmtPx(hp.sl_px) : "—"}</b> · uPnL: <b class="${cls(hp.upnl)}">${fmtUsd(hp.upnl, true)}</b></div>`;
+      } else {
+        det.textContent = "Sin posición abierta en Hyro para este activo.";
+      }
+      const ho = (STATE.hyro?.open_orders || []).filter(o => o.symbol === raw);
+      ob.innerHTML = ho.length ? ho.map(o => `
+        <tr>
+          <td><span class="badge">${o.type}</span></td>
+          <td>${o.side}</td>
+          <td class="num-r"><b>${fmtPx(o.price)}</b></td>
+          <td class="num-r">${fmtUsd(o.notional || (o.price * o.qty))}</td>
+        </tr>`).join("") : `<tr><td colspan="4" class="muted">Sin órdenes activas en Hyro</td></tr>`;
+      return;
+    }
+    const pos = STATE.positions.find(p => p.coin === curChartSym);
     if (pos) {
       det.innerHTML = `
         <div><span class="badge ${pos.side === 'LONG' ? 'b-long' : 'b-short'}">${pos.side}</span> <b>${pos.size.toFixed(4)}</b> (${fmtUsd(pos.ntl)})</div>
@@ -1863,7 +1956,6 @@
       det.textContent = "Sin posición abierta en este activo.";
     }
     const ords = STATE.orders.filter(o => o.coin === curChartSym);
-    const ob = document.getElementById("chart-ord-body");
     ob.innerHTML = ords.length ? ords.map(o => {
       const px = o._px || getOrderPx(o);
       const sz = parseFloat(o.sz || 0);
@@ -1916,10 +2008,31 @@
     const endTime = Date.now();
     const startTime = endTime - multMs * 240;
     try {
-      const raw = await hlPost({
-        type: "candleSnapshot",
-        req: { coin: curChartSym, interval: curChartTf, startTime, endTime },
-      });
+      let bars = [];
+      if (isHyroSym(curChartSym)) {
+        if (!CFG?.hyroUrl) throw new Error("Puente Hyro no configurado");
+        const rawSym = stripHyroSym(curChartSym);
+        const resp = await fetch(`${CFG.hyroUrl.replace(/\/$/, "")}/api/hyro/candles?symbol=${encodeURIComponent(rawSym)}&interval=${encodeURIComponent(curChartTf)}&limit=250`, {
+          headers: CFG.hyroTok ? { Authorization: `Bearer ${CFG.hyroTok}` } : {},
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const j = await resp.json();
+        bars = (j.candles || []).map(c => ({
+          time: Number(c.time),
+          open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close),
+          vol: Number(c.volume || 0),
+        })).sort((a, b) => a.time - b.time);
+      } else {
+        const raw = await hlPost({
+          type: "candleSnapshot",
+          req: { coin: curChartSym, interval: curChartTf, startTime, endTime },
+        });
+        bars = (raw || []).map(c => ({
+          time: Math.floor(c.t / 1000),
+          open: parseFloat(c.o), high: parseFloat(c.h), low: parseFloat(c.l), close: parseFloat(c.c),
+          vol: parseFloat(c.v || 0),
+        })).sort((a, b) => a.time - b.time);
+      }
       // Abort if a newer loadCandleChart() call already started (prevents duplicate lines!)
       if (myReqId !== chartReqId) return;
 
@@ -1928,20 +2041,18 @@
       priceLines = [];
       for (const s of indSeries) { try { candleChart.removeSeries(s); } catch (_) {} }
       indSeries = [];
-      const bars = (raw || []).map(c => ({
-        time: Math.floor(c.t / 1000),
-        open: parseFloat(c.o), high: parseFloat(c.h), low: parseFloat(c.l), close: parseFloat(c.c),
-        vol: parseFloat(c.v || 0),
-      })).sort((a, b) => a.time - b.time);
       lastBars = bars;
 
+      const hyroPos = isHyroSym(curChartSym) ? (STATE.hyro?.positions || []).find(p => p.symbol === stripHyroSym(curChartSym)) : null;
       let minLo = Infinity, maxHi = -Infinity;
       if (bars.length) {
         for (const b of bars) {
           if (b.low < minLo) minLo = b.low;
           if (b.high > maxHi) maxHi = b.high;
         }
-        const lastPx = parseFloat(STATE.mids[curChartSym] || bars[bars.length - 1].close);
+        const lastPx = isHyroSym(curChartSym)
+          ? parseFloat(hyroPos?.mark_px || bars[bars.length - 1].close)
+          : parseFloat(STATE.mids[curChartSym] || bars[bars.length - 1].close);
         const firstC = bars[Math.max(0, bars.length - 25)].close;
         const chg24 = firstC > 0 ? ((lastPx / firstC - 1) * 100) : 0;
         const prec = lastPx >= 100 ? 2 : (lastPx >= 1 ? 4 : 6);
@@ -2018,32 +2129,70 @@
         legEl.innerHTML = "";
       }
 
-      if (pos && pos.entry > 0) {
-        priceLines.push(candleSeries.createPriceLine({
-          price: pos.entry, color: "#F5A623", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: pos.side === "LONG" ? "EN·L" : "EN·S",
-        }));
-      }
-
-      const ords = STATE.orders.filter(o => o.coin === curChartSym);
-      const drawnLabelPxs = [];
-      for (const o of ords) {
-        const px = o._px || getOrderPx(o);
-        const sz = parseFloat(o.sz || 0);
-        const cl = classifyOrder(o);
-        const inRange = px > 0 && (minLo === Infinity || (px >= minLo * 0.65 && px <= maxHi * 1.35));
-        if (inRange) {
-          // Compact labels + anti-overlap: hide redundant axis/title labels when ladder rungs are tightly clustered (<0.8% apart)
-          const tooClose = cl.kind === "limit" && drawnLabelPxs.some(p => Math.abs(p - px) / Math.max(px, 1e-9) < 0.008);
-          const shortTitle = cl.kind === "sl" ? "SL" : (cl.kind === "tp" ? "TP" : (tooClose ? "" : `${o.side === "B" ? "B" : "S"} $${Math.round(px * sz)}`));
-          if (!tooClose) drawnLabelPxs.push(px);
+      if (isHyroSym(curChartSym)) {
+        const rawSym = stripHyroSym(curChartSym);
+        if (hyroPos && hyroPos.entry_px > 0) {
+          priceLines.push(candleSeries.createPriceLine({
+            price: hyroPos.entry_px, color: "#F5A623", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: hyroPos.side === "LONG" ? "EN·L" : "EN·S",
+          }));
+          if (hyroPos.sl_px > 0) {
+            priceLines.push(candleSeries.createPriceLine({
+              price: hyroPos.sl_px, color: "#F04452", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "SL",
+            }));
+          }
+          if (hyroPos.tp_px > 0) {
+            priceLines.push(candleSeries.createPriceLine({
+              price: hyroPos.tp_px, color: "#10D982", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "TP",
+            }));
+          }
+        }
+        const hOrds = (STATE.hyro?.open_orders || []).filter(o => o.symbol === rawSym);
+        const drawnPxs = [];
+        for (const o of hOrds) {
+          const px = Number(o.price || 0);
+          const inRange = px > 0 && (minLo === Infinity || (px >= minLo * 0.65 && px <= maxHi * 1.35));
+          if (!inRange) continue;
+          const isSl = (o.type || "").toLowerCase().includes("stop");
+          const isTp = (o.type || "").toLowerCase().includes("take");
+          const tooClose = !isSl && !isTp && drawnPxs.some(p => Math.abs(p - px) / Math.max(px, 1e-9) < 0.008);
+          if (!tooClose) drawnPxs.push(px);
           priceLines.push(candleSeries.createPriceLine({
             price: px,
-            color: cl.kind === "limit" ? "rgba(56, 189, 248, 0.72)" : cl.color,
-            lineWidth: cl.kind === "limit" ? 1 : 2,
+            color: isSl ? "#F04452" : (isTp ? "#10D982" : "rgba(56, 189, 248, 0.78)"),
+            lineWidth: (isSl || isTp) ? 2 : 1,
             lineStyle: 2,
             axisLabelVisible: !tooClose,
-            title: shortTitle,
+            title: isSl ? "SL" : (isTp ? "TP" : (tooClose ? "" : `${o.side === "BUY" ? "B" : "S"} $${Math.round(o.notional || px * o.qty)}`)),
           }));
+        }
+      } else {
+        if (pos && pos.entry > 0) {
+          priceLines.push(candleSeries.createPriceLine({
+            price: pos.entry, color: "#F5A623", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: pos.side === "LONG" ? "EN·L" : "EN·S",
+          }));
+        }
+
+        const ords = STATE.orders.filter(o => o.coin === curChartSym);
+        const drawnLabelPxs = [];
+        for (const o of ords) {
+          const px = o._px || getOrderPx(o);
+          const sz = parseFloat(o.sz || 0);
+          const cl = classifyOrder(o);
+          const inRange = px > 0 && (minLo === Infinity || (px >= minLo * 0.65 && px <= maxHi * 1.35));
+          if (inRange) {
+            // Compact labels + anti-overlap: hide redundant axis/title labels when ladder rungs are tightly clustered (<0.8% apart)
+            const tooClose = cl.kind === "limit" && drawnLabelPxs.some(p => Math.abs(p - px) / Math.max(px, 1e-9) < 0.008);
+            const shortTitle = cl.kind === "sl" ? "SL" : (cl.kind === "tp" ? "TP" : (tooClose ? "" : `${o.side === "B" ? "B" : "S"} $${Math.round(px * sz)}`));
+            if (!tooClose) drawnLabelPxs.push(px);
+            priceLines.push(candleSeries.createPriceLine({
+              price: px,
+              color: cl.kind === "limit" ? "rgba(56, 189, 248, 0.72)" : cl.color,
+              lineWidth: cl.kind === "limit" ? 1 : 2,
+              lineStyle: 2,
+              axisLabelVisible: !tooClose,
+              title: shortTitle,
+            }));
+          }
         }
       }
       renderChartSidePanel();
@@ -2376,7 +2525,23 @@
         <td class="num-r">${p.sl_px > 0 ? fmtPx(p.sl_px) : '<span class="neg">⚠️ SIN SL</span>'}</td>
         <td class="num-r ${(p.risk_usd || 0) > 150 ? "amb" : ""}">${fmtUsd(p.risk_usd || 0)}</td>
         <td class="num-r ${cls(p.upnl)}"><b>${fmtUsd(p.upnl, true)}</b></td>
-      </tr>`).join("") : `<tr><td colspan="9" class="muted">Sin posiciones abiertas</td></tr>`;
+        <td class="num-r"><button class="btn btn-sm" onclick="openSymbolChart('HYRO:${p.symbol}')">📈</button></td>
+      </tr>`).join("") : `<tr><td colspan="10" class="muted">Sin posiciones abiertas</td></tr>`;
+
+    // Órdenes Activas Hyro
+    document.getElementById("h-ord-cnt2").textContent = orders.length;
+    const hob = document.getElementById("h-ord-body");
+    hob.innerHTML = orders.length ? orders.map(o => `
+      <tr>
+        <td><b>${(o.symbol || "").replace("USDT", "")}</b></td>
+        <td><span class="badge ${o.side === "BUY" ? "b-long" : "b-short"}">${o.side}</span></td>
+        <td><span class="badge">${o.type || "Limit"}</span></td>
+        <td class="num-r mono"><b>${fmtPx(o.price)}</b></td>
+        <td class="num-r mono">${o.qty}</td>
+        <td class="num-r">${fmtUsd(o.notional || (o.price * o.qty))}</td>
+        <td>${o.reduce_only ? '<span class="amb">RO</span>' : '<span class="sub">Open</span>'}</td>
+        <td class="num-r"><button class="btn btn-sm" onclick="openSymbolChart('HYRO:${o.symbol}')">📈</button></td>
+      </tr>`).join("") : `<tr><td colspan="8" class="muted">Sin órdenes activas en Bybit</td></tr>`;
 
     // Últimos Trades Cerrados Hyro
     document.getElementById("h-closed-cnt").textContent = `${closed.length} trades`;
