@@ -622,7 +622,7 @@
                 </div>
                 <a id="pm-profile-link" href="#" target="_blank" rel="noopener" class="mono sub" style="font-size:11px; text-decoration:none;">Ver perfil Polymarket -></a>
               </div>
-              <div id="pm-pos-cards" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px;">
+              <div id="pm-pos-cards" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
                 <div class="muted" style="font-size:12px;">Sin contratos abiertos</div>
               </div>
             </div>
@@ -781,7 +781,7 @@
         <div class="card">
           <div class="card-hd">
             <div class="card-title">Rendimiento por Estrategia / Cuenta</div>
-            <span class="mono muted" style="font-size:11px;">HL #1 · HL #2 · HL #3 · Bybit · Polymarket</span>
+            <span class="mono muted" style="font-size:11px;">Dinero Real · HL #1 · HL #2 · HL #3 · Polymarket</span>
           </div>
           <div class="tbl-wrap">
             <table>
@@ -2031,17 +2031,7 @@
       p30: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), d30),
       pall: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), 0),
     });
-    // Bybit Hyro
-    const hyTrades = STATE.hyro?.closed_trades || [];
-    rows.push({
-      name: "Bybit (HyroTrader $10k)",
-      eq: STATE.hyro?.equity || 0,
-      p1: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, d1),
-      p7: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, d7),
-      p30: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, d30),
-      pall: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, 0),
-    });
-    // Polymarket
+    // Polymarket (dinero real; Bybit Hyro excluido por ser cuenta demo/eval)
     const pmClosed = STATE.poly.closed || [];
     const pmEq = Number(STATE.poly.cash || 0) + (STATE.poly.open || []).reduce((a, p) => a + Number(p.current_value || 0), 0);
     rows.push({
