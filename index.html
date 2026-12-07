@@ -1697,7 +1697,7 @@
       wl.innerHTML = syms.map(s => {
         const p = pMap[s];
         const ordCnt = STATE.orders.filter(o => o.coin === s).length;
-        return `<div class="wl-item ${s === sym ? "active" : ""}" onclick="openChartFor('hl','${s}')">
+        return `<div class="wl-item ${s === sym ? "active" : ""}" onclick="openChartFor('${acct}','${s}')">
           <span><b>${s}</b> ${p ? `<span class="badge ${p.side === "LONG" ? "b-long" : "b-short"}">${p.side[0]}</span>` : ""}</span>
           <span class="${p ? cls(p.upnl) : "muted"}">${p ? fmtUsd(p.upnl, true) : `${ordCnt} ord`}</span>
         </div>`;
@@ -1709,7 +1709,7 @@
       const ords = STATE.orders.filter(o => ordScope === "all" || o.coin === sym);
       document.getElementById("ch-ord-body").innerHTML = ords.length ? ords.map(o => {
         const cl = classifyOrder(o), sz = parseFloat(o.sz || 0);
-        return `<tr class="click-row" onclick="openChartFor('hl','${o.coin}')">
+        return `<tr class="click-row" onclick="openChartFor('${acct}','${o.coin}')">
           <td>${ordScope === "all" ? `<b>${o.coin}</b> ` : ""}<span class="badge">${cl.lbl}</span></td>
           <td>${o.side === "B" ? "BUY" : "SELL"}</td>
           <td class="num-r"><b>${fmtPx(cl.px)}</b></td>
