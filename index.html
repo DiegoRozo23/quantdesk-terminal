@@ -1294,7 +1294,11 @@
     document.getElementById("seg-hl-eq").textContent = fmtUsd(STATE.hlAccounts.hl.hlEquity);
     document.getElementById("seg-hl2-eq").textContent = CFG?.hl2Addr ? fmtUsd(STATE.hlAccounts.hl2.hlEquity) : "—";
     const upnl = STATE.positions.reduce((a, p) => a + p.upnl, 0);
-    const ntl = STATE.positions.reduce((a, p) => a + p.ntl, 0);
+    const longNtl = STATE.positions.filter(p => p.side === "LONG").reduce((a, p) => a + p.ntl, 0);
+    const shortNtl = STATE.positions.filter(p => p.side === "SHORT").reduce((a, p) => a + p.ntl, 0);
+    const ntl = longNtl + shortNtl;
+    const netNtl = longNtl - shortNtl;
+    const netPct = STATE.hlEquity > 0 ? (netNtl / STATE.hlEquity) * 100 : 0;
     const lev = STATE.hlEquity > 0 ? ntl / STATE.hlEquity : 0;
 
     document.getElementById("hl-k-eq").textContent = fmtUsd(STATE.hlEquity);
@@ -1306,7 +1310,7 @@
     uEl.textContent = fmtUsd(upnl, true); uEl.className = `kpi-num ${cls(upnl)}`;
     document.getElementById("hl-k-pos-cnt").textContent = `${STATE.positions.length} posiciones`;
     document.getElementById("hl-k-lev").textContent = `${lev.toFixed(2)}x`;
-    document.getElementById("hl-k-ntl").textContent = `${fmtUsd(ntl)} nocional`;
+    document.getElementById("hl-k-ntl").textContent = `${fmtUsd(ntl)} · Neto ${fmtUsd(netNtl, true)} (${netPct >= 0 ? "+" : ""}${netPct.toFixed(1)}%) · L ${fmtUsd(longNtl)} / S ${fmtUsd(shortNtl)}`;
     document.getElementById("hl-ord-tag").textContent = `${STATE.orders.length} órdenes`;
 
     const grouped = groupClosedTrades(STATE.fills);
