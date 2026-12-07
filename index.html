@@ -430,6 +430,7 @@
         <button class="tab-btn active" data-tab="overview">Resumen</button>
         <button class="tab-btn" data-tab="charts">Gráfico y Órdenes</button>
         <button class="tab-btn" data-tab="history">P&amp;L y Trades</button>
+        <button class="tab-btn" data-tab="global">Global</button>
       </div>
     </nav>
 
@@ -671,10 +672,32 @@
             </div>
           </div>
         </div>
+        </div>
       </section>
 
       <!-- ===== TAB 2: GRÁFICO Y ÓRDENES ===== -->
       <section id="view-charts" class="view">
+        <div id="poly-charts-panel" style="display:none;">
+          <div class="kpi-grid" style="margin-bottom:12px;">
+            <div class="card"><div class="card-title">Volumen Operado</div><div class="kpi-num" id="pm-st-vol">$0.00</div></div>
+            <div class="card"><div class="card-title">Contratos Cerrados</div><div class="kpi-num" id="pm-st-cnt">0</div></div>
+            <div class="card"><div class="card-title">Win Rate</div><div class="kpi-num" id="pm-st-wr">0%</div></div>
+            <div class="card"><div class="card-title">Mejor / Peor Cierre</div><div class="kpi-num" style="font-size:15px;" id="pm-st-ext">—</div></div>
+          </div>
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">Actividad Reciente On-Chain (Polymarket)</div>
+              <span class="mono muted" style="font-size:11px;" id="pm-act-cnt">—</span>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Mercado</th><th>Lado</th><th class="num-r">Precio</th><th class="num-r">Monto</th></tr></thead>
+                <tbody id="pm-act-body"><tr><td colspan="6" class="muted">Sin actividad reciente</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div id="hl-charts-panel">
         <div id="poly-activity-view" style="display:none;">
           <div class="card">
             <div class="card-hd">
@@ -743,9 +766,32 @@
             </div>
           </div>
         </div>
+        </div>
       </section>
 
       <!-- ===== TAB 3: HISTORIAL ===== -->
+            <section id="view-global" class="view">
+        <div class="kpi-grid" style="margin-bottom:14px;">
+          <div class="card"><div class="card-title">Equity Total Portafolio</div><div class="kpi-num" id="gl-eq">$0.00</div><div class="kpi-sub" id="gl-eq-sub">Todas las cuentas</div></div>
+          <div class="card"><div class="card-title">PnL Diario (24H)</div><div class="kpi-num" id="gl-day">$0.00</div></div>
+          <div class="card"><div class="card-title">PnL Semanal (7D)</div><div class="kpi-num" id="gl-wk">$0.00</div></div>
+          <div class="card"><div class="card-title">PnL Mensual (30D)</div><div class="kpi-num" id="gl-mo">$0.00</div></div>
+          <div class="card"><div class="card-title">PnL All-Time</div><div class="kpi-num" id="gl-all">$0.00</div></div>
+        </div>
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-title">Rendimiento por Estrategia / Cuenta</div>
+            <span class="mono muted" style="font-size:11px;">HL #1 · HL #2 · HL #3 · Bybit · Polymarket</span>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Cuenta / Estrategia</th><th class="num-r">Equity</th><th class="num-r">24H</th><th class="num-r">7D</th><th class="num-r">30D</th><th class="num-r">All-Time</th></tr></thead>
+              <tbody id="gl-tbody"><tr><td colspan="6" class="muted">Cargando resumen global...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section id="view-history" class="view">
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
           <div class="pills" id="pl-wallet-pills" style="display:none;">
@@ -800,6 +846,7 @@
             </table>
           </div>
         </div>
+        </div>
       </section>
     </main>
 
@@ -808,6 +855,7 @@
       <button class="m-nav-btn active" data-tab="overview">Resumen</button>
       <button class="m-nav-btn" data-tab="charts">Gráfico</button>
       <button class="m-nav-btn" data-tab="history">P&amp;L</button>
+      <button class="m-nav-btn" data-tab="global">Global</button>
     </nav>
   </div>
 
@@ -899,6 +947,7 @@
   let STATE = {
     hlEquity: 0, perpEq: 0, xyzEq: 0, spotUsdc: 0, spotFree: 0, isUnified: false,
     positions: [], orders: [], fills: [], portfolio: {}, mids: {},
+    hlSummary: {},
     hyro: null,
     poly: { cash: 0, open: [], closed: [], activity: [] },
   };
@@ -1628,13 +1677,25 @@
     document.getElementById("pm-k-red").textContent = fmtUsd(redVal);
     document.getElementById("pm-k-closed-cnt").textContent = `${closed.length} cerrados`;
 
-    const maxPayout = open.reduce((a, p) => a + Math.max(0, Number(p.size || 0) - Number(p.entry_cost_usdc || 0)), 0);
+    const nowMs = Date.now();
+    const activeOpen = open.filter(p => {
+      if (p.redeemable) return false;
+      if (p.end_date) {
+        const endMs = new Date(p.end_date).getTime();
+        if (Number.isFinite(endMs) && endMs < nowMs - 6 * 3600 * 1000) return false;
+      }
+      const cu = Number(p.current_price || 0);
+      if (cu <= 0.002 || cu >= 0.998) return false;
+      return true;
+    });
+    const maxPayout = activeOpen.reduce((a, p) => a + Math.max(0, Number(p.size || 0) - Number(p.entry_cost_usdc || 0)), 0);
+    const activeCost = activeOpen.reduce((a, p) => a + Number(p.entry_cost_usdc || 0), 0);
     const expEl = document.getElementById("pm-exp-summary");
-    if (expEl) expEl.textContent = open.length ? `Riesgo ${fmtUsd(openCost)} · Payout Max +${fmtUsd(maxPayout)}` : "0 contratos";
+    if (expEl) expEl.textContent = activeOpen.length ? `${activeOpen.length} activos · Riesgo ${fmtUsd(activeCost)} · Payout Max +${fmtUsd(maxPayout)}` : "0 contratos activos";
 
     const cardsEl = document.getElementById("pm-pos-cards");
     if (cardsEl) {
-      cardsEl.innerHTML = open.length ? open.map(p => {
+      cardsEl.innerHTML = activeOpen.length ? activeOpen.map(p => {
         const url = p.event_slug ? `https://polymarket.com/event/${p.event_slug}` : `https://polymarket.com/profile/${CFG.polyAddr}`;
         const isNo = String(p.outcome || "").toUpperCase() === "NO";
         const enPx = Number(p.avg_price || 0);
@@ -1924,6 +1985,93 @@
     renderChartSide();
   }
 
+  function renderPolyCharts() {
+    const closed = STATE.poly.closed || [];
+    const act = STATE.poly.activity || [];
+    const vol = act.reduce((a, x) => a + Number(x.usdcSize || x.size || 0), 0);
+    const wins = closed.filter(p => Number(p.realized_pnl || 0) > 0);
+    const wr = closed.length ? (wins.length / closed.length * 100) : 0;
+    const best = closed.length ? Math.max(...closed.map(p => Number(p.realized_pnl || 0))) : 0;
+    const worst = closed.length ? Math.min(...closed.map(p => Number(p.realized_pnl || 0))) : 0;
+    const elV = document.getElementById("pm-st-vol"); if (elV) elV.textContent = fmtUsd(vol);
+    const elC = document.getElementById("pm-st-cnt"); if (elC) elC.textContent = closed.length;
+    const elW = document.getElementById("pm-st-wr"); if (elW) elW.textContent = `${wr.toFixed(1)}%`;
+    const elE = document.getElementById("pm-st-ext"); if (elE) elE.innerHTML = closed.length ? `<span class="pos">${fmtUsd(best, true)}</span> / <span class="neg">${fmtUsd(worst, true)}</span>` : "—";
+    const elA = document.getElementById("pm-act-cnt"); if (elA) elA.textContent = `${act.length} eventos`;
+    const tb = document.getElementById("pm-act-body");
+    if (tb) {
+      tb.innerHTML = act.length ? act.slice(0, 60).map(a => {
+        const dt = a.timestamp ? new Date(Number(a.timestamp) * 1000).toLocaleString("es-CO", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+        const px = Number(a.price || 0);
+        const amt = Number(a.usdcSize || (Number(a.size || 0) * px) || 0);
+        return `<tr>
+          <td class="mono muted">${dt}</td>
+          <td class="mono">${a.type || a.side || "TRADE"}</td>
+          <td><b>${shortPolyTitle(a.title || "")}</b></td>
+          <td><span class="badge ${String(a.outcome || "").toUpperCase() === "NO" ? "b-short" : "b-long"}">${String(a.outcome || "—").toUpperCase()}</span></td>
+          <td class="num-r">${px > 0 ? (px * 100).toFixed(1) + "¢" : "—"}</td>
+          <td class="num-r"><b>${fmtUsd(amt)}</b></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="6" class="muted">Sin actividad reciente</td></tr>`;
+    }
+  }
+
+  function renderGlobal() {
+    const now = Date.now(), d1 = now - 86400000, d7 = now - 7 * 86400000, d30 = now - 30 * 86400000;
+    const sumSince = (items, getTs, getPnl, since) => items.filter(x => getTs(x) >= since).reduce((a, x) => a + getPnl(x), 0);
+
+    const rows = [];
+    // Active HL wallet
+    const hlFills = STATE.fills || [];
+    rows.push({
+      name: `Hyperliquid (${activeHlWallet.toUpperCase()})`,
+      eq: STATE.hlEquity || 0,
+      p1: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), d1),
+      p7: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), d7),
+      p30: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), d30),
+      pall: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), 0),
+    });
+    // Bybit Hyro
+    const hyTrades = STATE.hyro?.closed_trades || [];
+    rows.push({
+      name: "Bybit (HyroTrader $10k)",
+      eq: STATE.hyro?.equity || 0,
+      p1: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, d1),
+      p7: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, d7),
+      p30: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, d30),
+      pall: sumSince(hyTrades, t => t.ts, t => t.pnl || 0, 0),
+    });
+    // Polymarket
+    const pmClosed = STATE.poly.closed || [];
+    const pmEq = Number(STATE.poly.cash || 0) + (STATE.poly.open || []).reduce((a, p) => a + Number(p.current_value || 0), 0);
+    rows.push({
+      name: "Polymarket (Deribit Oracle)",
+      eq: pmEq,
+      p1: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), d1),
+      p7: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), d7),
+      p30: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), d30),
+      pall: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), 0),
+    });
+
+    const tot = rows.reduce((a, r) => ({ eq: a.eq + r.eq, p1: a.p1 + r.p1, p7: a.p7 + r.p7, p30: a.p30 + r.p30, pall: a.pall + r.pall }), { eq: 0, p1: 0, p7: 0, p30: 0, pall: 0 });
+    document.getElementById("gl-eq").textContent = fmtUsd(tot.eq);
+    for (const [id, val] of [["gl-day", tot.p1], ["gl-wk", tot.p7], ["gl-mo", tot.p30], ["gl-all", tot.pall]]) {
+      const el = document.getElementById(id);
+      if (el) { el.textContent = fmtUsd(val, true); el.className = `kpi-num ${cls(val)}`; }
+    }
+    const tb = document.getElementById("gl-tbody");
+    if (tb) {
+      tb.innerHTML = rows.map(r => `<tr>
+        <td><b>${r.name}</b></td>
+        <td class="num-r"><b>${fmtUsd(r.eq)}</b></td>
+        <td class="num-r ${cls(r.p1)}">${fmtUsd(r.p1, true)}</td>
+        <td class="num-r ${cls(r.p7)}">${fmtUsd(r.p7, true)}</td>
+        <td class="num-r ${cls(r.p30)}">${fmtUsd(r.p30, true)}</td>
+        <td class="num-r ${cls(r.pall)}"><b>${fmtUsd(r.pall, true)}</b></td>
+      </tr>`).join("");
+    }
+  }
+
   // ================= P&L & TRADES (REDESIGNED) =================
   function renderPlChart(filt) {
     const el = document.getElementById("pl-eq-chart");
@@ -2115,10 +2263,16 @@
     document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
     document.getElementById("poly-activity-view").style.display = activeAccount === "poly" ? "block" : "none";
     document.getElementById("chart-main-layout").style.display = activeAccount === "poly" ? "none" : "grid";
+    const pmPanel = document.getElementById("poly-charts-panel");
+    const hlPanel = document.getElementById("hl-charts-panel");
+    if (pmPanel) pmPanel.style.display = activeAccount === "poly" ? "block" : "none";
+    if (hlPanel) hlPanel.style.display = activeAccount === "poly" ? "none" : "block";
     if (tab === "overview" && activeAccount === "hl") setTimeout(renderHlEqChart, 40);
     if (tab === "overview" && activeAccount === "poly") setTimeout(renderPolyOverview, 40);
+    if (tab === "charts" && activeAccount === "poly") renderPolyCharts();
     if (tab === "charts" && activeAccount !== "poly") setTimeout(loadChart, 40);
     if (tab === "history") renderHistory();
+    if (tab === "global") renderGlobal();
   };
 
   window.openChartFor = (acct, sym) => {
