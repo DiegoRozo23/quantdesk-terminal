@@ -613,6 +613,19 @@
               <div class="card"><div class="card-title">Redeemable</div><div class="kpi-num" id="pm-k-red">$0.00</div><div class="kpi-sub" id="pm-k-closed-cnt">0 cerrados</div></div>
             </div>
 
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-hd">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <div class="card-title" style="margin:0;">Contratos Activos (Mercados de Predicción)</div>
+                  <span class="mono muted" style="font-size:11px;" id="pm-exp-summary">—</span>
+                </div>
+                <a id="pm-profile-link" href="#" target="_blank" rel="noopener" class="mono sub" style="font-size:11px; text-decoration:none;">Ver perfil Polymarket -></a>
+              </div>
+              <div id="pm-pos-cards" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px;">
+                <div class="muted" style="font-size:12px;">Sin contratos abiertos</div>
+              </div>
+            </div>
+
             <div class="grid-2">
               <div class="card">
                 <div class="card-hd">
@@ -629,15 +642,10 @@
 
               <div class="card">
                 <div class="card-hd">
-                  <div class="card-title">Posiciones Abiertas</div>
-                  <a id="pm-profile-link" href="#" target="_blank" rel="noopener" class="mono sub" style="font-size:10px; text-decoration:none;">Ver perfil -></a>
+                  <div class="card-title">PnL por Activo (Cerrados)</div>
+                  <span class="mono muted" style="font-size:10px;" id="pm-asset-cnt">—</span>
                 </div>
-                <div class="tbl-wrap">
-                  <table>
-                    <thead><tr><th>Contrato</th><th>Lado</th><th class="num-r">Precio</th><th class="num-r">Valor</th><th class="num-r">uPnL</th></tr></thead>
-                    <tbody id="pm-pos-body"><tr><td colspan="5" class="muted">Sin posiciones abiertas</td></tr></tbody>
-                  </table>
-                </div>
+                <div id="pm-assets-bars"></div>
               </div>
             </div>
 
@@ -652,17 +660,12 @@
 
               <div class="card">
                 <div class="card-hd">
-                  <div class="card-title">PnL por Activo (Cerrados)</div>
-                  <span class="mono muted" style="font-size:10px;" id="pm-asset-cnt">—</span>
+                  <div class="card-title">Calidad de Resolución (Payoff &amp; Rachas)</div>
+                  <span class="mono muted" style="font-size:10px;" id="pm-qual-tag">—</span>
                 </div>
-                <div id="pm-assets-bars"></div>
+                <div id="pm-qual-wrap"></div>
               </div>
             </div>
-
-            <div class="card">
-              <div class="card-hd">
-                <div class="card-title">Calidad de Trades (Payoff &amp; Rachas)</div>
-                <span class="mono muted" style="font-size:10px;" id="pm-qual-tag">—</span>
               </div>
               <div id="pm-qual-wrap"></div>
             </div>
@@ -1625,21 +1628,55 @@
     document.getElementById("pm-k-red").textContent = fmtUsd(redVal);
     document.getElementById("pm-k-closed-cnt").textContent = `${closed.length} cerrados`;
 
-    document.getElementById("pm-pos-body").innerHTML = open.length ? open.map(p => {
-      const url = p.event_slug ? `https://polymarket.com/event/${p.event_slug}` : `https://polymarket.com/profile/${CFG.polyAddr}`;
-      const isNo = String(p.outcome || "").toUpperCase() === "NO";
-      const enC = (Number(p.avg_price || 0) * 100).toFixed(0);
-      const cuC = (Number(p.current_price || 0) * 100).toFixed(0);
-      const upnl = Number(p.unrealized_pnl || 0);
-      const endD = (p.end_date || "").slice(5, 10) || "";
-      return `<tr class="click-row" onclick="window.open('${url}','_blank')" title="${p.title || ""}">
-        <td><b>${shortPolyTitle(p.title)}</b>${endD ? ` <span class="muted mono" style="font-size:10px;">${endD}</span>` : ""}</td>
-        <td><span class="badge ${isNo ? "b-short" : "b-long"}">${(p.outcome || "—").toUpperCase()}</span></td>
-        <td class="num-r">${enC}c -> ${cuC}c</td>
-        <td class="num-r">${fmtUsd(p.current_value || 0)}</td>
-        <td class="num-r ${cls(upnl)}"><b>${fmtUsd(upnl, true)}</b></td>
-      </tr>`;
-    }).join("") : `<tr><td colspan="5" class="muted">Sin posiciones abiertas</td></tr>`;
+    const maxPayout = open.reduce((a, p) => a + Math.max(0, Number(p.size || 0) - Number(p.entry_cost_usdc || 0)), 0);
+    const expEl = document.getElementById("pm-exp-summary");
+    if (expEl) expEl.textContent = open.length ? `Riesgo ${fmtUsd(openCost)} · Payout Max +${fmtUsd(maxPayout)}` : "0 contratos";
+
+    const cardsEl = document.getElementById("pm-pos-cards");
+    if (cardsEl) {
+      cardsEl.innerHTML = open.length ? open.map(p => {
+        const url = p.event_slug ? `https://polymarket.com/event/${p.event_slug}` : `https://polymarket.com/profile/${CFG.polyAddr}`;
+        const isNo = String(p.outcome || "").toUpperCase() === "NO";
+        const enPx = Number(p.avg_price || 0);
+        const cuPx = Number(p.current_price || 0);
+        const enC = (enPx * 100).toFixed(1);
+        const cuC = (cuPx * 100).toFixed(1);
+        const upnl = Number(p.unrealized_pnl || 0);
+        const val = Number(p.current_value || 0);
+        const cost = Number(p.entry_cost_usdc || 0);
+        const shares = Number(p.size || 0);
+        const maxWin = Math.max(0, shares - cost);
+        const endD = (p.end_date || "").slice(5, 10) || "—";
+        const asset = polyAssetOf(p.title);
+        const pctBar = Math.max(4, Math.min(100, cuPx * 100)).toFixed(0);
+        const sideBg = isNo ? "rgba(16,217,130,0.14)" : "rgba(56,189,248,0.14)";
+        const sideCol = isNo ? "#10D982" : "#38BDF8";
+        return `<div onclick="window.open('${url}','_blank')" style="cursor:pointer; background:rgba(255,255,255,0.025); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; transition:border-color .15s;" onmouseover="this.style.borderColor='var(--amber)'" onmouseout="this.style.borderColor='var(--border)'">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="mono" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; background:rgba(245,158,11,0.14); color:var(--amber);">${asset}</span>
+              <span class="mono" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; background:${sideBg}; color:${sideCol};">${(p.outcome || "—").toUpperCase()}</span>
+              ${p.redeemable ? `<span class="mono" style="font-size:10px; padding:2px 6px; border-radius:4px; background:rgba(16,217,130,0.2); color:#10D982;">CLAIM</span>` : ""}
+            </div>
+            <span class="mono muted" style="font-size:10px;">Vence ${endD}</span>
+          </div>
+          <div style="font-size:12.5px; font-weight:600; line-height:1.35; color:var(--text);">${shortPolyTitle(p.title)}</div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:4px;" class="mono">
+              <span class="muted">Entrada ${enC}¢</span>
+              <span style="color:var(--text); font-weight:700;">Ahora ${cuC}¢</span>
+            </div>
+            <div style="height:5px; background:rgba(255,255,255,0.07); border-radius:99px; overflow:hidden;">
+              <div style="width:${pctBar}%; height:100%; background:${sideCol}; border-radius:99px;"></div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline; padding-top:4px; border-top:1px solid rgba(255,255,255,0.05);">
+            <span class="mono muted" style="font-size:11px;">Valor <b>${fmtUsd(val)}</b> · Max +${fmtUsd(maxWin)}</span>
+            <span class="mono ${cls(upnl)}" style="font-size:12px; font-weight:700;">${fmtUsd(upnl, true)}</span>
+          </div>
+        </div>`;
+      }).join("") : `<div class="muted" style="font-size:12px;">Sin contratos abiertos</div>`;
+    }
 
     renderPolyEqChart(totalEq, openUpnl, closed);
 
