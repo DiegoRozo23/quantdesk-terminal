@@ -363,6 +363,10 @@
           <input id="setup-hl" type="text" placeholder="0x..." autocomplete="off" />
         </div>
         <div class="field">
+          <label>Wallet pública Hyperliquid #2 (Opcional)</label>
+          <input id="setup-hl2" type="text" placeholder="0x..." autocomplete="off" />
+        </div>
+        <div class="field">
           <label>URL Puente Bybit (Opcional)</label>
           <input id="setup-hyro-url" type="url" placeholder="https://..." autocomplete="off" />
         </div>
@@ -406,6 +410,10 @@
           <button class="acct-btn active" id="btn-acct-hl" onclick="setAccount('hl')">
             <span>Hyperliquid</span>
             <span class="acct-val" id="seg-hl-eq">$—</span>
+          </button>
+          <button class="acct-btn" id="btn-acct-hl2" onclick="setAccount('hl2')">
+            <span>HL #2</span>
+            <span class="acct-val" id="seg-hl2-eq">—</span>
           </button>
           <button class="acct-btn" id="btn-acct-hyro" onclick="setAccount('hyro')">
             <span>Bybit</span>
@@ -789,6 +797,10 @@
         <input id="cfg-hl" type="text" autocomplete="off" />
       </div>
       <div class="field">
+        <label>Wallet pública Hyperliquid #2 (Opcional)</label>
+        <input id="cfg-hl2" type="text" placeholder="0x..." autocomplete="off" />
+      </div>
+      <div class="field">
         <label>URL Puente Bybit</label>
         <input id="cfg-hyro-url" type="url" autocomplete="off" />
       </div>
@@ -853,14 +865,30 @@
   let histQuery = "";
   let indEnabled = true;
 
+  const isHL = (a = activeAccount) => a === "hl" || a === "hl2";
+  const makeEmptyHL = () => ({
+    hlEquity: 0, perpEq: 0, xyzEq: 0, spotUsdc: 0, spotFree: 0, isUnified: false,
+    positions: [], orders: [], fills: [], portfolio: {}, lastGoodPerp: null, lastGoodXyz: null,
+  });
+
   let STATE = {
     hlEquity: 0, perpEq: 0, xyzEq: 0, spotUsdc: 0, spotFree: 0, isUnified: false,
     positions: [], orders: [], fills: [], portfolio: {}, mids: {},
+    hlAccounts: { hl: makeEmptyHL(), hl2: makeEmptyHL() },
     hyro: null,
     poly: { cash: 0, open: [], closed: [], activity: [] },
   };
 
-  let curSymByAcct = { hl: null, hyro: null };
+  function syncActiveHLState() {
+    const k = activeAccount === "hl2" ? "hl2" : "hl";
+    const src = STATE.hlAccounts[k] || makeEmptyHL();
+    STATE.hlEquity = src.hlEquity; STATE.perpEq = src.perpEq; STATE.xyzEq = src.xyzEq;
+    STATE.spotUsdc = src.spotUsdc; STATE.spotFree = src.spotFree; STATE.isUnified = src.isUnified;
+    STATE.positions = src.positions; STATE.orders = src.orders;
+    STATE.fills = src.fills; STATE.portfolio = src.portfolio;
+  }
+
+  let curSymByAcct = { hl: null, hl2: null, hyro: null };
   let curTf = "1h";
   let eqChart = null, eqSeries = null;
   let pmEqChart = null, pmEqSeries = null;
@@ -1022,61 +1050,74 @@
 
   // ================= FETCH ALL DATA =================
   let lastGoodPerp = null, lastGoodXyz = null;
+  async function fetchHlAccount(key, addr) {
+    const slot = STATE.hlAccounts[key];
+    if (!addr || !addr.startsWith("0x")) {
+      STATE.hlAccounts[key] = makeEmptyHL();
+      return;
+    }
+    const [perpSt, xyzSt, spotSt] = await Promise.all([
+      hlSafe({ type: "clearinghouseState", user: addr }),
+      hlSafe({ type: "clearinghouseState", user: addr, dex: "xyz" }),
+      hlSafe({ type: "spotClearinghouseState", user: addr }),
+    ]);
+    const [ordP, ordX, fills, port] = await Promise.all([
+      hlSafe({ type: "frontendOpenOrders", user: addr }),
+      hlSafe({ type: "frontendOpenOrders", user: addr, dex: "xyz" }),
+      hlSafe({ type: "userFills", user: addr }),
+      hlSafe({ type: "portfolio", user: addr }),
+    ]);
+    if (perpSt) slot.lastGoodPerp = perpSt;
+    if (xyzSt) slot.lastGoodXyz = xyzSt;
+    const pSt = perpSt || slot.lastGoodPerp;
+    const xSt = xyzSt || slot.lastGoodXyz;
+
+    const perpEq = parseFloat(pSt?.marginSummary?.accountValue || 0);
+    const xyzEq = parseFloat(xSt?.marginSummary?.accountValue || 0);
+    let spotUsdc = 0, spotHold = 0;
+    for (const b of (spotSt?.balances || [])) {
+      if (b.coin === "USDC") { spotUsdc += parseFloat(b.total || 0); spotHold += parseFloat(b.hold || 0); }
+    }
+    const portObj = port ? Object.fromEntries(port) : slot.portfolio;
+    const dayAv = portObj?.day?.accountValueHistory?.length ? parseFloat(portObj.day.accountValueHistory.at(-1)[1]) : 0;
+    const isUnified = spotUsdc > 0 && spotHold > 0 && Math.abs(spotHold - (perpEq + xyzEq)) < Math.max(25, spotHold * 0.25);
+    slot.hlEquity = isUnified ? (dayAv > 0 ? dayAv : spotUsdc) : (perpEq + xyzEq + spotUsdc);
+    slot.perpEq = perpEq; slot.xyzEq = xyzEq; slot.spotUsdc = spotUsdc;
+    slot.spotFree = Math.max(0, spotUsdc - spotHold); slot.isUnified = isUnified;
+
+    const parsePos = (st) => (st?.assetPositions || []).map(ap => {
+      const p = ap.position || {}, sz = parseFloat(p.szi || 0);
+      if (!sz || isPurr(p.coin)) return null;
+      const entry = parseFloat(p.entryPx || 0), curPx = parseFloat(STATE.mids[p.coin] || entry);
+      return { coin: p.coin, side: sz > 0 ? "LONG" : "SHORT", size: Math.abs(sz), entry, curPx, ntl: Math.abs(sz) * curPx, upnl: parseFloat(p.unrealizedPnl || 0) };
+    }).filter(Boolean);
+
+    slot.positions = [...parsePos(pSt), ...parsePos(xSt)];
+    if (ordP || ordX) {
+      const seen = new Set();
+      slot.orders = [...(ordP || []), ...(ordX || [])].filter(o => {
+        if (!o || isPurr(o.coin) || seen.has(o.oid)) return false;
+        seen.add(o.oid); return true;
+      });
+    }
+    if (fills) slot.fills = fills.filter(f => !isPurr(f.coin));
+    if (port) slot.portfolio = portObj;
+  }
+
   async function refreshAll() {
     if (!CFG) return;
     document.getElementById("sync-status").textContent = "SYNC...";
     try {
-      const addr = CFG.hlAddr;
-      const [midsP, midsX, perpSt, xyzSt, spotSt] = await Promise.all([
+      const [midsP, midsX] = await Promise.all([
         hlSafe({ type: "allMids" }),
         hlSafe({ type: "allMids", dex: "xyz" }),
-        hlSafe({ type: "clearinghouseState", user: addr }),
-        hlSafe({ type: "clearinghouseState", user: addr, dex: "xyz" }),
-        hlSafe({ type: "spotClearinghouseState", user: addr }),
       ]);
-      const [ordP, ordX, fills, port] = await Promise.all([
-        hlSafe({ type: "frontendOpenOrders", user: addr }),
-        hlSafe({ type: "frontendOpenOrders", user: addr, dex: "xyz" }),
-        hlSafe({ type: "userFills", user: addr }),
-        hlSafe({ type: "portfolio", user: addr }),
-      ]);
-
       STATE.mids = { ...STATE.mids, ...(midsP || {}), ...(midsX || {}) };
-      if (perpSt) lastGoodPerp = perpSt;
-      if (xyzSt) lastGoodXyz = xyzSt;
-      const pSt = perpSt || lastGoodPerp;
-      const xSt = xyzSt || lastGoodXyz;
-
-      const perpEq = parseFloat(pSt?.marginSummary?.accountValue || 0);
-      const xyzEq = parseFloat(xSt?.marginSummary?.accountValue || 0);
-      let spotUsdc = 0, spotHold = 0;
-      for (const b of (spotSt?.balances || [])) {
-        if (b.coin === "USDC") { spotUsdc += parseFloat(b.total || 0); spotHold += parseFloat(b.hold || 0); }
-      }
-      const portObj = port ? Object.fromEntries(port) : STATE.portfolio;
-      const dayAv = portObj?.day?.accountValueHistory?.length ? parseFloat(portObj.day.accountValueHistory.at(-1)[1]) : 0;
-      const isUnified = spotUsdc > 0 && spotHold > 0 && Math.abs(spotHold - (perpEq + xyzEq)) < Math.max(25, spotHold * 0.25);
-      STATE.hlEquity = isUnified ? (dayAv > 0 ? dayAv : spotUsdc) : (perpEq + xyzEq + spotUsdc);
-      STATE.perpEq = perpEq; STATE.xyzEq = xyzEq; STATE.spotUsdc = spotUsdc;
-      STATE.spotFree = Math.max(0, spotUsdc - spotHold); STATE.isUnified = isUnified;
-
-      const parsePos = (st) => (st?.assetPositions || []).map(ap => {
-        const p = ap.position || {}, sz = parseFloat(p.szi || 0);
-        if (!sz || isPurr(p.coin)) return null;
-        const entry = parseFloat(p.entryPx || 0), curPx = parseFloat(STATE.mids[p.coin] || entry);
-        return { coin: p.coin, side: sz > 0 ? "LONG" : "SHORT", size: Math.abs(sz), entry, curPx, ntl: Math.abs(sz) * curPx, upnl: parseFloat(p.unrealizedPnl || 0) };
-      }).filter(Boolean);
-
-      STATE.positions = [...parsePos(pSt), ...parsePos(xSt)];
-      if (ordP || ordX) {
-        const seen = new Set();
-        STATE.orders = [...(ordP || []), ...(ordX || [])].filter(o => {
-          if (!o || isPurr(o.coin) || seen.has(o.oid)) return false;
-          seen.add(o.oid); return true;
-        });
-      }
-      if (fills) STATE.fills = fills.filter(f => !isPurr(f.coin));
-      if (port) STATE.portfolio = portObj;
+      await Promise.all([
+        fetchHlAccount("hl", CFG.hlAddr),
+        CFG.hl2Addr ? fetchHlAccount("hl2", CFG.hl2Addr) : Promise.resolve(),
+      ]);
+      syncActiveHLState();
 
       if (CFG.hyroUrl) {
         try {
@@ -1249,7 +1290,9 @@
   }
 
   function renderHlOverview() {
-    document.getElementById("seg-hl-eq").textContent = fmtUsd(STATE.hlEquity);
+    syncActiveHLState();
+    document.getElementById("seg-hl-eq").textContent = fmtUsd(STATE.hlAccounts.hl.hlEquity);
+    document.getElementById("seg-hl2-eq").textContent = CFG?.hl2Addr ? fmtUsd(STATE.hlAccounts.hl2.hlEquity) : "—";
     const upnl = STATE.positions.reduce((a, p) => a + p.upnl, 0);
     const ntl = STATE.positions.reduce((a, p) => a + p.ntl, 0);
     const lev = STATE.hlEquity > 0 ? ntl / STATE.hlEquity : 0;
@@ -1278,7 +1321,7 @@
 
     const pb = document.getElementById("hl-pos-body");
     pb.innerHTML = STATE.positions.length ? STATE.positions.map(p => `
-      <tr class="click-row" onclick="openChartFor('hl','${p.coin}')">
+      <tr class="click-row" onclick="openChartFor('${activeAccount === "hl2" ? "hl2" : "hl"}','${p.coin}')">
         <td><b>${p.coin}</b></td>
         <td><span class="badge ${p.side === "LONG" ? "b-long" : "b-short"}">${p.side}</span></td>
         <td class="num-r">${fmtUsd(p.ntl)}</td>
@@ -1813,7 +1856,7 @@
   function renderHistory() {
     const q = histQuery.trim().toLowerCase();
     const stBar = document.getElementById("hi-strat-pills");
-    if (stBar) stBar.style.display = (activeAccount === "hyro" || activeAccount === "hl") ? "inline-flex" : "none";
+    if (stBar) stBar.style.display = (activeAccount === "hyro" || isHL(activeAccount)) ? "inline-flex" : "none";
 
     const rows = activeAccount === "poly"
       ? (STATE.poly.closed || []).map(p => ({
@@ -1889,15 +1932,17 @@
   // ================= NAVIGATION =================
   window.setAccount = (acct) => {
     activeAccount = acct;
+    if (isHL(acct)) syncActiveHLState();
     document.getElementById("btn-acct-hl").classList.toggle("active", acct === "hl");
+    document.getElementById("btn-acct-hl2").classList.toggle("active", acct === "hl2");
     document.getElementById("btn-acct-hyro").classList.toggle("active", acct === "hyro");
     document.getElementById("btn-acct-poly").classList.toggle("active", acct === "poly");
-    document.getElementById("ov-hl").style.display = acct === "hl" ? "block" : "none";
+    document.getElementById("ov-hl").style.display = isHL(acct) ? "block" : "none";
     document.getElementById("ov-hyro").style.display = acct === "hyro" ? "block" : "none";
     document.getElementById("ov-poly").style.display = acct === "poly" ? "block" : "none";
     document.getElementById("poly-activity-view").style.display = acct === "poly" ? "block" : "none";
     document.getElementById("chart-main-layout").style.display = acct === "poly" ? "none" : "grid";
-    if (activeTab === "overview" && acct === "hl") setTimeout(renderHlEqChart, 40);
+    if (activeTab === "overview" && isHL(acct)) { renderHlOverview(); setTimeout(renderHlEqChart, 40); }
     if (activeTab === "overview" && acct === "poly") setTimeout(renderPolyOverview, 40);
     if (activeTab === "charts" && acct !== "poly") {
       const syms = getAccountSymbols(acct);
@@ -1916,7 +1961,7 @@
     document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
     document.getElementById("poly-activity-view").style.display = activeAccount === "poly" ? "block" : "none";
     document.getElementById("chart-main-layout").style.display = activeAccount === "poly" ? "none" : "grid";
-    if (tab === "overview" && activeAccount === "hl") setTimeout(renderHlEqChart, 40);
+    if (tab === "overview" && isHL(activeAccount)) setTimeout(renderHlEqChart, 40);
     if (tab === "overview" && activeAccount === "poly") setTimeout(renderPolyOverview, 40);
     if (tab === "charts" && activeAccount !== "poly") setTimeout(loadChart, 40);
     if (tab === "history") renderHistory();
@@ -1943,6 +1988,7 @@
 
   window.openConfigModal = () => {
     document.getElementById("cfg-hl").value = CFG?.hlAddr || "";
+    document.getElementById("cfg-hl2").value = CFG?.hl2Addr || "";
     document.getElementById("cfg-hyro-url").value = CFG?.hyroUrl || "";
     document.getElementById("cfg-hyro-tok").value = CFG?.hyroTok || "";
     document.getElementById("cfg-poly").value = CFG?.polyAddr || "";
@@ -2052,6 +2098,7 @@
   document.getElementById("btn-save-setup").addEventListener("click", async () => {
     const pass = document.getElementById("setup-pass").value;
     const hlAddr = document.getElementById("setup-hl").value.trim();
+    const hl2Addr = document.getElementById("setup-hl2").value.trim();
     const hyroUrl = document.getElementById("setup-hyro-url").value.trim();
     const hyroTok = document.getElementById("setup-hyro-tok").value.trim();
     const polyAddr = document.getElementById("setup-poly").value.trim();
@@ -2059,7 +2106,7 @@
     if (pass.length < 4) { err.textContent = "Mínimo 4 caracteres."; return; }
     if (!hlAddr.startsWith("0x") || hlAddr.length < 20) { err.textContent = "Wallet Hyperliquid inválida."; return; }
     err.textContent = "";
-    const cfg = { hlAddr, hyroUrl, hyroTok, polyAddr };
+    const cfg = { hlAddr, hl2Addr, hyroUrl, hyroTok, polyAddr };
     localStorage.setItem(STORAGE_KEY, await encryptObj(cfg, pass));
     enterApp(cfg, pass);
   });
@@ -2162,6 +2209,7 @@
   document.getElementById("btn-save-cfg").addEventListener("click", async () => {
     const cfg = {
       hlAddr: document.getElementById("cfg-hl").value.trim(),
+      hl2Addr: document.getElementById("cfg-hl2").value.trim(),
       hyroUrl: document.getElementById("cfg-hyro-url").value.trim(),
       hyroTok: document.getElementById("cfg-hyro-tok").value.trim(),
       polyAddr: document.getElementById("cfg-poly").value.trim(),
