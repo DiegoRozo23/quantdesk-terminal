@@ -671,11 +671,7 @@
                 <div id="pm-qual-wrap"></div>
               </div>
             </div>
-              </div>
-              <div id="pm-qual-wrap"></div>
-            </div>
           </div>
-        </div>
         </div>
       </section>
 
@@ -702,20 +698,6 @@
           </div>
         </div>
         <div id="hl-charts-panel">
-        <div id="poly-activity-view" style="display:none;">
-          <div class="card">
-            <div class="card-hd">
-              <div class="card-title">Actividad Reciente On-Chain (Polymarket)</div>
-              <span class="mono muted" style="font-size:10px;" id="pm-act-cnt">0 eventos</span>
-            </div>
-            <div class="tbl-wrap">
-              <table>
-                <thead><tr><th>Fecha</th><th>Tipo</th><th>Lado</th><th>Mercado</th><th class="num-r">Precio</th><th class="num-r">USDC</th></tr></thead>
-                <tbody id="pm-act-body"><tr><td colspan="6" class="muted">Sin actividad reciente</td></tr></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
         <div class="chart-layout" id="chart-main-layout">
           <div class="card chart-card" id="chart-card-wrap">
             <div class="chart-bar">
@@ -849,7 +831,6 @@
               <tbody id="hi-tbody"><tr><td class="muted">Cargando historial...</td></tr></tbody>
             </table>
           </div>
-        </div>
         </div>
       </section>
     </main>
@@ -1762,21 +1743,6 @@
     document.getElementById("pm-asset-cnt").textContent = `${aRows.length} activos`;
     renderBars("pm-assets-bars", aRows);
     renderTradeQuality("pm-qual-wrap", "pm-qual-tag", closedNorm);
-
-    // Actividad on-chain (Tab 2 en Polymarket)
-    document.getElementById("pm-act-cnt").textContent = `${act.length} eventos`;
-    document.getElementById("pm-act-body").innerHTML = act.length ? act.map(a => {
-      const dt = a.timestamp ? new Date(Number(a.timestamp) * 1000).toLocaleString("es-CO", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
-      const title = (a.title || "").length > 42 ? a.title.slice(0, 42) + "..." : (a.title || "—");
-      return `<tr>
-        <td class="mono muted">${dt}</td>
-        <td><span class="badge">${a.type || "TRADE"}</span></td>
-        <td><span class="badge ${a.side === "BUY" ? "b-long" : "b-short"}">${a.side || "—"}</span></td>
-        <td title="${a.title || ""}">${title}</td>
-        <td class="num-r">${(Number(a.price || 0) * 100).toFixed(1)}c</td>
-        <td class="num-r">${fmtUsd(a.usdc_size || 0)}</td>
-      </tr>`;
-    }).join("") : `<tr><td colspan="6" class="muted">Sin actividad reciente</td></tr>`;
   }
 
   // ================= CHARTS & ORDERS (STRICTLY ACTIVE ACCOUNT) =================
@@ -1992,7 +1958,7 @@
   function renderPolyCharts() {
     const closed = STATE.poly.closed || [];
     const act = STATE.poly.activity || [];
-    const vol = act.reduce((a, x) => a + Number(x.usdcSize || x.size || 0), 0);
+    const vol = act.reduce((a, x) => a + Number(x.usdc_size || x.usdcSize || x.size || 0), 0);
     const wins = closed.filter(p => Number(p.realized_pnl || 0) > 0);
     const wr = closed.length ? (wins.length / closed.length * 100) : 0;
     const best = closed.length ? Math.max(...closed.map(p => Number(p.realized_pnl || 0))) : 0;
@@ -2007,7 +1973,7 @@
       tb.innerHTML = act.length ? act.slice(0, 60).map(a => {
         const dt = a.timestamp ? new Date(Number(a.timestamp) * 1000).toLocaleString("es-CO", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
         const px = Number(a.price || 0);
-        const amt = Number(a.usdcSize || (Number(a.size || 0) * px) || 0);
+        const amt = Number(a.usdc_size || a.usdcSize || (Number(a.size || 0) * px) || 0);
         return `<tr>
           <td class="mono muted">${dt}</td>
           <td class="mono">${a.type || a.side || "TRADE"}</td>
@@ -2220,7 +2186,9 @@
     renderHlOverview();
     renderHyroOverview();
     renderPolyOverview();
+    renderPolyCharts();
     renderHistory();
+    renderGlobal();
     if (activeTab === "charts" && activeAccount !== "poly") {
       if (isPoll && lastBars.length) silentTickUpdate();
       else loadChart();
@@ -2236,10 +2204,15 @@
     document.getElementById("ov-hl").style.display = acct === "hl" ? "block" : "none";
     document.getElementById("ov-hyro").style.display = acct === "hyro" ? "block" : "none";
     document.getElementById("ov-poly").style.display = acct === "poly" ? "block" : "none";
-    document.getElementById("poly-activity-view").style.display = acct === "poly" ? "block" : "none";
-    document.getElementById("chart-main-layout").style.display = acct === "poly" ? "none" : "grid";
+    const pmPanel = document.getElementById("poly-charts-panel");
+    const hlPanel = document.getElementById("hl-charts-panel");
+    if (pmPanel) pmPanel.style.display = acct === "poly" ? "block" : "none";
+    if (hlPanel) hlPanel.style.display = acct === "poly" ? "none" : "block";
+    const cml = document.getElementById("chart-main-layout");
+    if (cml) cml.style.display = acct === "poly" ? "none" : "grid";
     if (activeTab === "overview" && acct === "hl") setTimeout(renderHlEqChart, 40);
     if (activeTab === "overview" && acct === "poly") setTimeout(renderPolyOverview, 40);
+    if (activeTab === "charts" && acct === "poly") renderPolyCharts();
     if (activeTab === "charts" && acct !== "poly") {
       const syms = getAccountSymbols(acct);
       const sym = curSymByAcct[acct] && syms.includes(curSymByAcct[acct]) ? curSymByAcct[acct] : syms[0];
@@ -2249,18 +2222,19 @@
       setTimeout(loadChart, 40);
     }
     if (activeTab === "history") renderHistory();
+    if (activeTab === "global") renderGlobal();
   };
 
   window.setTab = (tab) => {
     activeTab = tab;
     document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${tab}`));
     document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-    document.getElementById("poly-activity-view").style.display = activeAccount === "poly" ? "block" : "none";
-    document.getElementById("chart-main-layout").style.display = activeAccount === "poly" ? "none" : "grid";
     const pmPanel = document.getElementById("poly-charts-panel");
     const hlPanel = document.getElementById("hl-charts-panel");
     if (pmPanel) pmPanel.style.display = activeAccount === "poly" ? "block" : "none";
     if (hlPanel) hlPanel.style.display = activeAccount === "poly" ? "none" : "block";
+    const cml = document.getElementById("chart-main-layout");
+    if (cml) cml.style.display = activeAccount === "poly" ? "none" : "grid";
     if (tab === "overview" && activeAccount === "hl") setTimeout(renderHlEqChart, 40);
     if (tab === "overview" && activeAccount === "poly") setTimeout(renderPolyOverview, 40);
     if (tab === "charts" && activeAccount === "poly") renderPolyCharts();
