@@ -185,7 +185,7 @@
     html, body { overflow-x: hidden; max-width: 100%; width: 100%; }
     .wrap, .main, .view { max-width: 100%; overflow-x: hidden; }
     .card { min-width: 0; max-width: 100%; overflow: hidden; }
-    @media (max-width: 720px) { #pm-pos-cards, #pm-closed-cards { grid-template-columns: 1fr !important; } }
+    @media (max-width: 720px) { #pm-pos-cards, #pm-closed-cards, #gl-cards { grid-template-columns: 1fr !important; } }
 
     /* Pills */
     .pills { display: inline-flex; gap: 4px; align-items: center; }
@@ -778,24 +778,43 @@
         </div>
       </section>
 
-      <!-- ===== TAB 3: HISTORIAL ===== -->
-            <section id="view-global" class="view">
-        <div class="kpi-grid" style="margin-bottom:14px;">
-          <div class="card"><div class="card-title">Equity Total Portafolio</div><div class="kpi-num" id="gl-eq">$0.00</div><div class="kpi-sub" id="gl-eq-sub">Todas las cuentas</div></div>
-          <div class="card"><div class="card-title">PnL Diario (24H)</div><div class="kpi-num" id="gl-day">$0.00</div></div>
-          <div class="card"><div class="card-title">PnL Semanal (7D)</div><div class="kpi-num" id="gl-wk">$0.00</div></div>
-          <div class="card"><div class="card-title">PnL Mensual (30D)</div><div class="kpi-num" id="gl-mo">$0.00</div></div>
-          <div class="card"><div class="card-title">PnL All-Time</div><div class="kpi-num" id="gl-all">$0.00</div></div>
+      <section id="view-global" class="view">
+        <div class="kpi-grid" style="margin-bottom:14px; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));">
+          <div class="card"><div class="card-title">Equity Total Real</div><div class="kpi-num" id="gl-eq">$0.00</div><div class="kpi-sub" id="gl-eq-sub">HL + Polymarket</div></div>
+          <div class="card"><div class="card-title">PnL 24H</div><div class="kpi-num" id="gl-day">$0.00</div><div class="kpi-sub" id="gl-day-pct">—</div></div>
+          <div class="card"><div class="card-title">PnL 7D</div><div class="kpi-num" id="gl-wk">$0.00</div><div class="kpi-sub" id="gl-wk-pct">—</div></div>
+          <div class="card"><div class="card-title">PnL 30D</div><div class="kpi-num" id="gl-mo">$0.00</div><div class="kpi-sub" id="gl-mo-pct">—</div></div>
+          <div class="card"><div class="card-title">PnL All-Time</div><div class="kpi-num" id="gl-all">$0.00</div><div class="kpi-sub" id="gl-all-sub">Realizado neto</div></div>
         </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-hd" style="margin-bottom:8px;">
+            <div class="card-title" style="margin:0;">Distribución de Capital Real</div>
+            <span class="mono muted" style="font-size:11px;" id="gl-alloc-tot">—</span>
+          </div>
+          <div id="gl-alloc-bar" style="display:flex; height:10px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,0.06); gap:2px; margin-bottom:10px;"></div>
+          <div id="gl-alloc-legend" style="display:flex; flex-wrap:wrap; gap:12px; font-size:11px;" class="mono"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-hd">
+            <div class="card-title" style="margin:0;">Curva P&amp;L Combinada (Dinero Real)</div>
+            <span class="mono muted" style="font-size:11px;" id="gl-curve-sub">HL #1 + #2 + #3 + Polymarket</span>
+          </div>
+          <div id="gl-eq-chart" style="width:100%; height:220px;"></div>
+        </div>
+
+        <div id="gl-cards" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:10px; margin-bottom:14px;"></div>
+
         <div class="card">
           <div class="card-hd">
-            <div class="card-title">Rendimiento por Estrategia / Cuenta</div>
-            <span class="mono muted" style="font-size:11px;">Dinero Real · HL #1 · HL #2 · HL #3 · Polymarket</span>
+            <div class="card-title">Comparativa por Estrategia (Dinero Real)</div>
+            <span class="mono muted" style="font-size:11px;">HL #1 · HL #2 · HL #3 · Polymarket</span>
           </div>
           <div class="tbl-wrap">
             <table>
-              <thead><tr><th>Cuenta / Estrategia</th><th class="num-r">Equity</th><th class="num-r">24H</th><th class="num-r">7D</th><th class="num-r">30D</th><th class="num-r">All-Time</th></tr></thead>
-              <tbody id="gl-tbody"><tr><td colspan="6" class="muted">Cargando resumen global...</td></tr></tbody>
+              <thead><tr><th>Estrategia / Cuenta</th><th class="num-r">Equity</th><th class="num-r">uPnL</th><th class="num-r">24H</th><th class="num-r">7D</th><th class="num-r">30D</th><th class="num-r">All-Time</th></tr></thead>
+              <tbody id="gl-tbody"><tr><td colspan="7" class="muted">Cargando resumen global...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -967,6 +986,7 @@
   let curTf = "1h";
   let eqChart = null, eqSeries = null;
   let plEqChart = null, plEqSeries = null;
+  let glEqChart = null, glEqSeries = null;
   let pmEqChart = null, pmEqSeries = null;
   let cChart = null, cSeries = null, vSeries = null;
   let priceLines = [], indSeries = [], lastBars = [];
@@ -1135,10 +1155,37 @@
 
   window.setHlWallet = (w) => {
     activeHlWallet = w;
+    lastGoodPerp = null;
+    lastGoodXyz = null;
     document.querySelectorAll("[data-hlw]").forEach(b => b.classList.toggle("active", b.dataset.hlw === w));
     if (activeAccount !== "hl") setAccount("hl");
     refreshAll();
   };
+
+  async function fetchHlWalletLite(addr) {
+    if (!addr || !addr.startsWith("0x")) return null;
+    const [pSt, xSt, sSt, fills, port] = await Promise.all([
+      hlSafe({ type: "clearinghouseState", user: addr }),
+      hlSafe({ type: "clearinghouseState", user: addr, dex: "xyz" }),
+      hlSafe({ type: "spotClearinghouseState", user: addr }),
+      hlSafe({ type: "userFills", user: addr }),
+      hlSafe({ type: "portfolio", user: addr }),
+    ]);
+    const perpEq = parseFloat(pSt?.marginSummary?.accountValue || 0);
+    const xyzEq = parseFloat(xSt?.marginSummary?.accountValue || 0);
+    let spotUsdc = 0, spotHold = 0;
+    for (const b of (sSt?.balances || [])) {
+      if (b.coin === "USDC") { spotUsdc += parseFloat(b.total || 0); spotHold += parseFloat(b.hold || 0); }
+    }
+    const portObj = port ? Object.fromEntries(port) : {};
+    const dayAv = portObj?.day?.accountValueHistory?.length ? parseFloat(portObj.day.accountValueHistory.at(-1)[1]) : 0;
+    const isUnified = spotUsdc > 0 && spotHold > 0 && Math.abs(spotHold - (perpEq + xyzEq)) < Math.max(25, spotHold * 0.25);
+    const eq = isUnified ? (dayAv > 0 ? dayAv : spotUsdc) : (perpEq + xyzEq + spotUsdc);
+    const posList = [...(pSt?.assetPositions || []), ...(xSt?.assetPositions || [])];
+    const upnl = posList.reduce((a, ap) => a + parseFloat(ap?.position?.unrealizedPnl || 0), 0);
+    const openCnt = posList.filter(ap => Math.abs(parseFloat(ap?.position?.szi || 0)) > 0).length;
+    return { addr, eq, upnl, openCnt, fills: fills || [] };
+  }
 
   async function refreshAll() {
     if (!CFG) return;
@@ -1233,6 +1280,25 @@
         if (pmAct?.data) STATE.poly.activity = pmAct.data;
         if (pmCash !== null) STATE.poly.cash = pmCash;
       }
+
+      // Cache active HL wallet summary + fetch other configured HL wallets in parallel for Global tab
+      const activeUpnl = STATE.positions.reduce((a, p) => a + (p.upnl || 0), 0);
+      STATE.hlSummary[activeHlWallet] = { addr, eq: STATE.hlEquity, upnl: activeUpnl, openCnt: STATE.positions.length, fills: STATE.fills || [] };
+      const otherWallets = [
+        ["hl1", CFG.hlAddr],
+        ["hl2", CFG.hl2Addr],
+        ["hl3", CFG.hl3Addr],
+      ].filter(([k, a]) => k !== activeHlWallet && a && a.startsWith("0x"));
+      if (otherWallets.length) {
+        const resOther = await Promise.all(otherWallets.map(([, a]) => fetchHlWalletLite(a)));
+        otherWallets.forEach(([k], idx) => {
+          if (resOther[idx]) STATE.hlSummary[k] = resOther[idx];
+        });
+      }
+      ["hl1", "hl2", "hl3"].forEach(k => {
+        const a = k === "hl1" ? CFG.hlAddr : (k === "hl2" ? CFG.hl2Addr : CFG.hl3Addr);
+        if (!a || !a.startsWith("0x")) delete STATE.hlSummary[k];
+      });
 
       document.getElementById("sync-status").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       renderAll(true);
@@ -2120,50 +2186,209 @@
     }
   }
 
+  function renderGlobalChart(events) {
+    const el = document.getElementById("gl-eq-chart");
+    if (!el || el.clientWidth < 10) return;
+    if (!glEqChart) {
+      glEqChart = LightweightCharts.createChart(el, {
+        layout: { background: { color: "transparent" }, textColor: "#6B7487", fontFamily: "JetBrains Mono", fontSize: 10 },
+        grid: { vertLines: { color: "rgba(35,41,56,0.35)" }, horzLines: { color: "rgba(35,41,56,0.35)" } },
+        rightPriceScale: { borderColor: "#232938" },
+        timeScale: { borderColor: "#232938", timeVisible: true },
+        autoSize: true,
+      });
+      glEqSeries = glEqChart.addBaselineSeries({
+        baseValue: { type: "price", price: 0 },
+        topLineColor: "#10D982", topFillColor1: "rgba(16,217,130,0.28)", topFillColor2: "rgba(16,217,130,0.02)",
+        bottomLineColor: "#F04452", bottomFillColor1: "rgba(240,68,82,0.02)", bottomFillColor2: "rgba(240,68,82,0.28)",
+        lineWidth: 2,
+      });
+    }
+    const sorted = [...events].filter(e => e.ts > 0 && Number.isFinite(e.pnl)).sort((a, b) => a.ts - b.ts);
+    let cum = 0;
+    const pts = [];
+    const seen = new Set();
+    for (const e of sorted) {
+      cum += e.pnl;
+      let t = Math.floor(e.ts / 1000);
+      if (seen.has(t)) {
+        pts[pts.length - 1].value = cum;
+      } else {
+        seen.add(t);
+        pts.push({ time: t, value: cum });
+      }
+    }
+    const sub = document.getElementById("gl-curve-sub");
+    if (pts.length) {
+      glEqSeries.setData(pts);
+      glEqChart.timeScale().fitContent();
+      if (sub) sub.textContent = `${sorted.length} cierres combinados · Acumulado ${fmtUsd(cum, true)}`;
+    } else {
+      glEqSeries.setData([]);
+      if (sub) sub.textContent = "Sin historial combinado";
+    }
+  }
+
   function renderGlobal() {
     const now = Date.now(), d1 = now - 86400000, d7 = now - 7 * 86400000, d30 = now - 30 * 86400000;
     const sumSince = (items, getTs, getPnl, since) => items.filter(x => getTs(x) >= since).reduce((a, x) => a + getPnl(x), 0);
 
+    const hlMeta = [
+      { key: "hl1", name: "HL #1 · V2 + Wick 15m", color: "#F59E0B", addr: CFG?.hlAddr },
+      { key: "hl2", name: "HL #2 · FeeMom DN", color: "#10D982", addr: CFG?.hl2Addr },
+      { key: "hl3", name: "HL #3 · DexVol DN", color: "#38BDF8", addr: CFG?.hl3Addr },
+    ];
+
     const rows = [];
-    // Active HL wallet
-    const hlFills = STATE.fills || [];
-    rows.push({
-      name: `Hyperliquid (${activeHlWallet.toUpperCase()})`,
-      eq: STATE.hlEquity || 0,
-      p1: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), d1),
-      p7: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), d7),
-      p30: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), d30),
-      pall: sumSince(hlFills, f => f.time, f => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0), 0),
-    });
+    const allEvents = [];
+    let hlEqTotal = 0;
+
+    for (const m of hlMeta) {
+      const s = STATE.hlSummary?.[m.key];
+      const configured = !!(m.addr && m.addr.startsWith("0x"));
+      const fills = s?.fills || [];
+      const fillPnl = (f) => parseFloat(f.closedPnl || 0) - parseFloat(f.fee || 0);
+      if (configured) {
+        for (const f of fills) {
+          const p = fillPnl(f);
+          if (Math.abs(p) > 1e-6) allEvents.push({ ts: Number(f.time), pnl: p });
+        }
+      }
+      const eq = s?.eq || 0;
+      hlEqTotal += eq;
+      rows.push({
+        id: m.key, name: m.name, color: m.color, configured,
+        eq, upnl: s?.upnl || 0, openCnt: s?.openCnt || 0,
+        p1: sumSince(fills, f => Number(f.time), fillPnl, d1),
+        p7: sumSince(fills, f => Number(f.time), fillPnl, d7),
+        p30: sumSince(fills, f => Number(f.time), fillPnl, d30),
+        pall: sumSince(fills, f => Number(f.time), fillPnl, 0),
+        onClick: configured ? `setHlWallet('${m.key}'); setTab('overview');` : `openConfigModal()`,
+      });
+    }
+
     // Polymarket (dinero real; Bybit Hyro excluido por ser cuenta demo/eval)
+    const pmConfigured = !!(CFG?.polyAddr && CFG.polyAddr.startsWith("0x"));
     const pmClosed = STATE.poly.closed || [];
-    const pmEq = Number(STATE.poly.cash || 0) + (STATE.poly.open || []).reduce((a, p) => a + Number(p.current_value || 0), 0);
+    const pmOpen = STATE.poly.open || [];
+    const pmOpenVal = pmOpen.reduce((a, p) => a + Number(p.current_value || 0), 0);
+    const pmUpnl = pmOpen.reduce((a, p) => a + Number(p.unrealized_pnl || 0), 0);
+    const pmEq = Number(STATE.poly.cash || 0) + pmOpenVal;
+    if (pmConfigured) {
+      for (const p of pmClosed) {
+        allEvents.push({ ts: toMs(p.last_event_at), pnl: Number(p.realized_pnl || 0) });
+      }
+    }
     rows.push({
-      name: "Polymarket (Deribit Oracle)",
-      eq: pmEq,
+      id: "poly", name: "Polymarket · Deribit Oracle", color: "#A855F7", configured: pmConfigured,
+      eq: pmEq, upnl: pmUpnl, openCnt: pmOpen.filter(p => !p.redeemable && Number(p.current_price || 0) > 0.002 && Number(p.current_price || 0) < 0.998).length,
       p1: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), d1),
       p7: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), d7),
       p30: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), d30),
       pall: sumSince(pmClosed, p => toMs(p.last_event_at), p => Number(p.realized_pnl || 0), 0),
+      onClick: pmConfigured ? `setAccount('poly'); setTab('overview');` : `openConfigModal()`,
     });
 
-    const tot = rows.reduce((a, r) => ({ eq: a.eq + r.eq, p1: a.p1 + r.p1, p7: a.p7 + r.p7, p30: a.p30 + r.p30, pall: a.pall + r.pall }), { eq: 0, p1: 0, p7: 0, p30: 0, pall: 0 });
+    const tot = rows.reduce((a, r) => ({
+      eq: a.eq + r.eq, upnl: a.upnl + r.upnl,
+      p1: a.p1 + r.p1, p7: a.p7 + r.p7, p30: a.p30 + r.p30, pall: a.pall + r.pall
+    }), { eq: 0, upnl: 0, p1: 0, p7: 0, p30: 0, pall: 0 });
+
     document.getElementById("gl-eq").textContent = fmtUsd(tot.eq);
-    for (const [id, val] of [["gl-day", tot.p1], ["gl-wk", tot.p7], ["gl-mo", tot.p30], ["gl-all", tot.pall]]) {
+    const subEq = document.getElementById("gl-eq-sub");
+    if (subEq) subEq.textContent = `HL ${fmtUsd(hlEqTotal)} · Poly ${fmtUsd(pmEq)}`;
+
+    for (const [id, pid, val] of [
+      ["gl-day", "gl-day-pct", tot.p1],
+      ["gl-wk", "gl-wk-pct", tot.p7],
+      ["gl-mo", "gl-mo-pct", tot.p30],
+      ["gl-all", null, tot.pall],
+    ]) {
       const el = document.getElementById(id);
       if (el) { el.textContent = fmtUsd(val, true); el.className = `kpi-num ${cls(val)}`; }
+      if (pid) {
+        const pel = document.getElementById(pid);
+        if (pel) pel.textContent = tot.eq > 0 ? `${val >= 0 ? "+" : ""}${(val / tot.eq * 100).toFixed(2)}% s/Eq` : "—";
+      }
     }
+
+    // Capital Allocation Bar
+    const barEl = document.getElementById("gl-alloc-bar");
+    const legEl = document.getElementById("gl-alloc-legend");
+    const totAlloc = document.getElementById("gl-alloc-tot");
+    if (totAlloc) totAlloc.textContent = `${rows.filter(r => r.configured).length}/4 cuentas activas`;
+    if (barEl && legEl) {
+      barEl.innerHTML = rows.filter(r => r.eq > 0).map(r => {
+        const w = tot.eq > 0 ? (r.eq / tot.eq * 100) : 0;
+        return `<div style="width:${w.toFixed(2)}%; background:${r.color}; height:100%;" title="${r.name}: ${fmtUsd(r.eq)} (${w.toFixed(1)}%)"></div>`;
+      }).join("");
+      legEl.innerHTML = rows.map(r => {
+        const w = tot.eq > 0 ? (r.eq / tot.eq * 100).toFixed(1) : "0.0";
+        return `<span style="display:inline-flex; align-items:center; gap:5px;">
+          <span style="width:8px; height:8px; border-radius:2px; background:${r.color}; display:inline-block;"></span>
+          <span class="muted">${r.name.split("·")[0].trim()}</span>
+          <b>${r.configured ? `${fmtUsd(r.eq)} (${w}%)` : "Sin wallet"}</b>
+        </span>`;
+      }).join("");
+    }
+
+    // Strategy Cards
+    const cardsEl = document.getElementById("gl-cards");
+    if (cardsEl) {
+      cardsEl.innerHTML = rows.map(r => {
+        const w = tot.eq > 0 ? (r.eq / tot.eq * 100).toFixed(1) : "0.0";
+        if (!r.configured) {
+          return `<div onclick="${r.onClick}" style="cursor:pointer; background:rgba(255,255,255,0.015); border:1px dashed var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:700; font-size:12.5px; color:${r.color};">${r.name}</span>
+              <span class="mono muted" style="font-size:10px;">Sin configurar</span>
+            </div>
+            <div class="muted" style="font-size:11.5px;">Pega la dirección pública en <b>Config</b> para incluir esta cuenta en el resumen global.</div>
+            <span class="mono" style="font-size:11px; color:var(--amber);">Configurar wallet →</span>
+          </div>`;
+        }
+        return `<div onclick="${r.onClick}" style="cursor:pointer; background:rgba(255,255,255,0.025); border:1px solid var(--border); border-top:2px solid ${r.color}; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="font-weight:700; font-size:12.5px; color:var(--text);">${r.name}</span>
+            <span class="mono muted" style="font-size:10px;">${w}% · ${r.openCnt} ab.</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="mono" style="font-size:18px; font-weight:700;">${fmtUsd(r.eq)}</span>
+            <span class="mono ${cls(r.upnl)}" style="font-size:11px;">uPnL ${fmtUsd(r.upnl, true)}</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.06); text-align:center;" class="mono">
+            <div><div class="muted" style="font-size:9px;">24H</div><div class="${cls(r.p1)}" style="font-size:11px; font-weight:700;">${fmtUsd(r.p1, true)}</div></div>
+            <div><div class="muted" style="font-size:9px;">7D</div><div class="${cls(r.p7)}" style="font-size:11px; font-weight:700;">${fmtUsd(r.p7, true)}</div></div>
+            <div><div class="muted" style="font-size:9px;">30D</div><div class="${cls(r.p30)}" style="font-size:11px; font-weight:700;">${fmtUsd(r.p30, true)}</div></div>
+            <div><div class="muted" style="font-size:9px;">ALL</div><div class="${cls(r.pall)}" style="font-size:11px; font-weight:700;">${fmtUsd(r.pall, true)}</div></div>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    // Comparison Table + Total Row
     const tb = document.getElementById("gl-tbody");
     if (tb) {
-      tb.innerHTML = rows.map(r => `<tr>
-        <td><b>${r.name}</b></td>
-        <td class="num-r"><b>${fmtUsd(r.eq)}</b></td>
-        <td class="num-r ${cls(r.p1)}">${fmtUsd(r.p1, true)}</td>
-        <td class="num-r ${cls(r.p7)}">${fmtUsd(r.p7, true)}</td>
-        <td class="num-r ${cls(r.p30)}">${fmtUsd(r.p30, true)}</td>
-        <td class="num-r ${cls(r.pall)}"><b>${fmtUsd(r.pall, true)}</b></td>
-      </tr>`).join("");
+      tb.innerHTML = rows.map(r => `<tr class="click-row" onclick="${r.onClick}">
+        <td><span style="display:inline-block; width:7px; height:7px; border-radius:2px; background:${r.color}; margin-right:6px;"></span><b>${r.name}</b>${!r.configured ? ` <span class="muted mono" style="font-size:10px;">(Config)</span>` : ""}</td>
+        <td class="num-r"><b>${r.configured ? fmtUsd(r.eq) : "—"}</b></td>
+        <td class="num-r ${cls(r.upnl)}">${r.configured ? fmtUsd(r.upnl, true) : "—"}</td>
+        <td class="num-r ${cls(r.p1)}">${r.configured ? fmtUsd(r.p1, true) : "—"}</td>
+        <td class="num-r ${cls(r.p7)}">${r.configured ? fmtUsd(r.p7, true) : "—"}</td>
+        <td class="num-r ${cls(r.p30)}">${r.configured ? fmtUsd(r.p30, true) : "—"}</td>
+        <td class="num-r ${cls(r.pall)}"><b>${r.configured ? fmtUsd(r.pall, true) : "—"}</b></td>
+      </tr>`).join("") + `<tr style="border-top:2px solid var(--border); background:rgba(255,255,255,0.03);">
+        <td><b>TOTAL DINERO REAL</b></td>
+        <td class="num-r"><b>${fmtUsd(tot.eq)}</b></td>
+        <td class="num-r ${cls(tot.upnl)}"><b>${fmtUsd(tot.upnl, true)}</b></td>
+        <td class="num-r ${cls(tot.p1)}"><b>${fmtUsd(tot.p1, true)}</b></td>
+        <td class="num-r ${cls(tot.p7)}"><b>${fmtUsd(tot.p7, true)}</b></td>
+        <td class="num-r ${cls(tot.p30)}"><b>${fmtUsd(tot.p30, true)}</b></td>
+        <td class="num-r ${cls(tot.pall)}"><b>${fmtUsd(tot.pall, true)}</b></td>
+      </tr>`;
     }
+
+    setTimeout(() => renderGlobalChart(allEvents), 40);
   }
 
   // ================= P&L & TRADES (REDESIGNED) =================
