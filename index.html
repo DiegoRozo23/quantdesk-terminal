@@ -865,6 +865,13 @@
                 <button class="pill" data-res="win">Ganadores</button>
                 <button class="pill" data-res="loss">Perdedores</button>
               </div>
+              <div class="pills" id="hi-per-pills" style="margin-left:6px;">
+                <button class="pill active" data-per="all">Todo</button>
+                <button class="pill" data-per="day">Día</button>
+                <button class="pill" data-per="week">Semana</button>
+                <button class="pill" data-per="month">Mes</button>
+                <button class="pill" data-per="year">Año</button>
+              </div>
             </div>
           </div>
           <div class="tbl-wrap">
@@ -972,6 +979,7 @@
   let histResFilter = "all";
   let histStratFilter = "all";
   let histQuery = "";
+  let histPerFilter = "all"; // "all" | "day" | "week" | "month" | "year"
   let indEnabled = true;
 
   let STATE = {
@@ -2438,6 +2446,8 @@
     if (stBar) stBar.style.display = (activeAccount === "hyro" || activeAccount === "hl") ? "inline-flex" : "none";
     const plWallets = document.getElementById("pl-wallet-pills");
     if (plWallets) plWallets.style.display = activeAccount === "hl" ? "inline-flex" : "none";
+    const perBar = document.getElementById("hi-per-pills");
+    if (perBar) perBar.style.display = "inline-flex";
     const plTag = document.getElementById("pl-acct-tag");
     if (plTag) {
       plTag.textContent = activeAccount === "hl"
@@ -2471,8 +2481,24 @@
             };
           });
 
+    const perAnchor = rows.length ? Math.max(...rows.map(r => r.ts || 0)) : 0;
+    const inPeriod = (ts, per, anchor) => {
+      if (!ts || per === "all") return true;
+      const d = new Date(ts); const a = new Date(anchor);
+      if (per === "day") return d.getFullYear() === a.getFullYear() && d.getMonth() === a.getMonth() && d.getDate() === a.getDate();
+      if (per === "week") {
+        const start = new Date(a); start.setDate(a.getDate() - 6); start.setHours(0, 0, 0, 0);
+        const end = new Date(a); end.setHours(23, 59, 59, 999);
+        const dd = new Date(d); dd.setHours(0, 0, 0, 0);
+        return dd >= start && dd <= end;
+      }
+      if (per === "month") return d.getFullYear() === a.getFullYear() && d.getMonth() === a.getMonth();
+      if (per === "year") return d.getFullYear() === a.getFullYear();
+      return true;
+    };
     const filt = rows.filter(r => {
       if (q && !r.sym.toLowerCase().includes(q)) return false;
+      if (!inPeriod(r.ts, histPerFilter, perAnchor)) return false;
       if (activeAccount !== "poly" && histStratFilter !== "all" && r.strat !== histStratFilter) return false;
       if (histResFilter === "win" && r.pnl <= 0) return false;
       if (histResFilter === "loss" && r.pnl > 0) return false;
@@ -2729,6 +2755,10 @@
   document.querySelectorAll("#hi-res-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hi-res-pills .pill").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); histResFilter = b.dataset.res; renderHistory();
+  }));
+  document.querySelectorAll("#hi-per-pills .pill").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#hi-per-pills .pill").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); histPerFilter = b.dataset.per; renderHistory();
   }));
 
   document.getElementById("btn-save-setup").addEventListener("click", async () => {
