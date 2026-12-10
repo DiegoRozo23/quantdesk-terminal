@@ -279,6 +279,17 @@
     }
     .search-in:focus { border-color: var(--amber); }
 
+    /* Filtro de rango de fechas propio (P&L / Trades) */
+    .date-in {
+      background: var(--bg-0); border: 1px solid var(--border); color: var(--txt-0);
+      border-radius: 6px; padding: 5px 8px; font-size: 11px; font-family: var(--font-ui);
+      width: 115px; outline: none;
+    }
+    .date-in:focus { border-color: var(--amber); }
+    .date-in::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.8; cursor: pointer; }
+    .date-lbl { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--txt-2); margin-right: 6px; white-space: nowrap; }
+    .date-sep { font-size: 11px; color: var(--txt-1); margin: 0 3px; white-space: nowrap; }
+
     /* Config Modal */
     .modal-bg {
       position: fixed; inset: 0; z-index: 600;
@@ -872,6 +883,13 @@
                 <button class="pill" data-per="month">Mes</button>
                 <button class="pill" data-per="year">Año</button>
               </div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-left:6px;">
+                <label class="date-lbl">Rango propio</label>
+                <input id="hi-date-from" type="date" class="date-in" />
+                <span class="date-sep">al</span>
+                <input id="hi-date-to" type="date" class="date-in" />
+                <button id="btn-date-clear" class="btn btn-sm btn-ghost" title="Quitar rango propio">Limpiar</button>
+              </div>
             </div>
           </div>
           <div class="tbl-wrap">
@@ -980,6 +998,8 @@
   let histStratFilter = "all";
   let histQuery = "";
   let histPerFilter = "all"; // "all" | "day" | "week" | "month" | "year"
+  let histDateFrom = "";     // "YYYY-MM-DD" rango propio desde
+  let histDateTo = "";       // "YYYY-MM-DD" rango propio hasta
   let indEnabled = true;
 
   let STATE = {
@@ -2448,6 +2468,14 @@
     if (plWallets) plWallets.style.display = activeAccount === "hl" ? "inline-flex" : "none";
     const perBar = document.getElementById("hi-per-pills");
     if (perBar) perBar.style.display = "inline-flex";
+    // Sincroniza pastillas de periodo con el rango propio: si hay fechas desde/hasta,
+    // ninguna pastilla de periodo queda activa (el rango propio tiene prioridad).
+    const perPills = document.querySelectorAll("#hi-per-pills .pill");
+    if (histDateFrom || histDateTo) {
+      perPills.forEach(p => p.classList.remove("active"));
+    } else {
+      perPills.forEach(p => p.classList.toggle("active", p.dataset.per === histPerFilter));
+    }
     const plTag = document.getElementById("pl-acct-tag");
     if (plTag) {
       plTag.textContent = activeAccount === "hl"
@@ -2498,7 +2526,15 @@
     };
     const filt = rows.filter(r => {
       if (q && !r.sym.toLowerCase().includes(q)) return false;
-      if (!inPeriod(r.ts, histPerFilter, perAnchor)) return false;
+      const tsMs = toMs(r.ts);
+      if (histDateFrom || histDateTo) {
+        // Rango propio: desde/hasta (inclusive, todo el d�a de cada extremo)
+        const from = histDateFrom ? new Date(histDateFrom + "T00:00:00").getTime() : 0;
+        const to = histDateTo ? new Date(histDateTo + "T23:59:59.999").getTime() : Infinity;
+        if (!(tsMs >= from && tsMs <= to)) return false;
+      } else if (!inPeriod(tsMs, histPerFilter, perAnchor)) {
+        return false;
+      }
       if (activeAccount !== "poly" && histStratFilter !== "all" && r.strat !== histStratFilter) return false;
       if (histResFilter === "win" && r.pnl <= 0) return false;
       if (histResFilter === "loss" && r.pnl > 0) return false;
@@ -2758,8 +2794,35 @@
   }));
   document.querySelectorAll("#hi-per-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hi-per-pills .pill").forEach(x => x.classList.remove("active"));
-    b.classList.add("active"); histPerFilter = b.dataset.per; renderHistory();
+    b.classList.add("active"); histPerFilter = b.dataset.per;
+    // Botones de periodo dejan de lado el rango propio (comportamiento anterior)
+    histDateFrom = ""; histDateTo = "";
+    const dfEl = document.getElementById("hi-date-from");
+    const dtEl = document.getElementById("hi-date-to");
+    if (dfEl) dfEl.value = "";
+    if (dtEl) dtEl.value = "";
+    renderHistory();
   }));
+
+  const dfEl = document.getElementById("hi-date-from");
+  const dtEl = document.getElementById("hi-date-to");
+  if (dfEl && dtEl) {
+    const applyDateRange = () => {
+      histDateFrom = dfEl.value;
+      histDateTo = dtEl.value;
+      renderHistory();
+    };
+    dfEl.addEventListener("change", applyDateRange);
+    dtEl.addEventListener("change", applyDateRange);
+    document.getElementById("btn-date-clear").addEventListener("click", () => {
+      dfEl.value = ""; dtEl.value = "";
+      histDateFrom = ""; histDateTo = "";
+      histPerFilter = "all";
+      document.querySelectorAll("#hi-per-pills .pill").forEach(x => x.classList.remove("active"));
+      document.querySelector("#hi-per-pills .pill[data-per='all']").classList.add("active");
+      renderHistory();
+    });
+  }
 
   document.getElementById("btn-save-setup").addEventListener("click", async () => {
     const pass = document.getElementById("setup-pass").value;
