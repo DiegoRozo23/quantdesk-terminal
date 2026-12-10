@@ -339,6 +339,14 @@
       .bar-row { grid-template-columns: 106px 1fr 68px; gap: 6px; font-size: 10px; }
       th, td { padding: 6px 5px; font-size: 11px; }
     }
+    @media (max-width: 720px) {
+      #pl-eq-chart { height: 200px !important; }
+      #pl-dd-chart { height: 90px !important; }
+      #eq-cmp-pills { gap: 6px; }
+      #eq-cmp-pills .pill { padding: 4px 8px; font-size: 10px; }
+      .eq-alert { font-size: 10.5px; padding: 7px 10px; }
+      .eq-stat .mono { font-size: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -850,12 +858,26 @@
           <div class="card"><div class="card-title">Mejor / Peor</div><div class="kpi-num" style="font-size:15px;" id="hi-ext">—</div></div>
         </div>
 
+        <!-- EDGE VIVO: esperanza (R) y profit factor en rollo de 30/60 trades -->
+        <div class="card" id="edge-card" style="margin-bottom:12px;">
+          <div class="card-hd">
+            <div class="card-title" style="margin:0;">Edge Vivo (Rollo de Trades)</div>
+            <span class="mono muted" style="font-size:10px;" id="edge-sub">Esperanza (R) y Profit Factor sobre los últimos trades cerrados · se aplica el filtro actual</span>
+          </div>
+          <div id="edge-body" style="display:flex; flex-direction:column; gap:7px;"></div>
+        </div>
+
+        <!-- CURVA DE EQUITY COMPARADA: Total vs cada estrategia, con toggles, y drawdown debajo -->
         <div class="card" style="margin-bottom:12px;">
           <div class="card-hd">
-            <div class="card-title">Curva P&amp;L Acumulada (Trades Cerrados)</div>
-            <span class="mono muted" style="font-size:11px;" id="hi-curve-sub">—</span>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <div class="card-title" style="margin:0;">Curva de Equity Comparada</div>
+              <div class="pills" id="eq-cmp-pills"></div>
+            </div>
+            <span class="mono muted" style="font-size:11px;" id="eq-cmp-sub">Total vs cada estrategia · filtros de estrategia/periodo/resultado/búsqueda aplicados · debajo: drawdown</span>
           </div>
-          <div id="pl-eq-chart" style="width:100%; height:210px;"></div>
+          <div id="pl-eq-chart" style="width:100%; height:250px;"></div>
+          <div id="pl-dd-chart" style="width:100%; height:110px; margin-top:8px;"></div>
         </div>
 
         <div id="hi-strat-cards" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:12px;"></div>
@@ -1014,6 +1036,8 @@
   let curTf = "1h";
   let eqChart = null, eqSeries = null;
   let plEqChart = null, plEqSeries = null;
+  let eqCmpChart = null, eqCmpSeriesMap = {}, eqCmpVisible = null;
+  let ddChart = null, ddSeriesMap = {};
   let glEqChart = null, glEqSeries = null;
   let pmEqChart = null, pmEqSeries = null;
   let cChart = null, cSeries = null, vSeries = null;
@@ -2420,43 +2444,185 @@
   }
 
   // ================= P&L & TRADES (REDESIGNED) =================
-  function renderPlChart(filt) {
+  // ================= EQUITY COMPARISON (TOTAL VS CADA ESTRATEGIA) + DRAWDOWN =================
+  const EQ_COLORS = {
+    total: "#F5A623",
+    "V2 4H": "#10D982",
+    "Wick 15m": "#38BDF8",
+    FeeMom: "#A855F7",
+    DexVol: "#F472B6",
+    Polymarket: "#818CF8",
+  };
+  const EQ_HUES = ["#10D982", "#38BDF8", "#A855F7", "#F472B6", "#F5A623", "#22D3EE", "#FB7185", "#A78BFA"];
+  function eqColor(key, idx) {
+    if (EQ_COLORS[key]) return EQ_COLORS[key];
+    return EQ_HUES[idx % EQ_HUES.length];
+  }
+  const EQ_CHART_OPTS = {
+    layout: { background: { color: "transparent" }, textColor: "#6B7487", fontFamily: "JetBrains Mono", fontSize: 10 },
+    grid: { vertLines: { color: "rgba(35,41,56,0.35)" }, horzLines: { color: "rgba(35,41,56,0.35)" } },
+    rightPriceScale: { borderColor: "#232938", scaleMargins: { top: 0.12, bottom: 0.12 } },
+    timeScale: { borderColor: "#232938", timeVisible: true },
+    autoSize: true,
+  };
+
+  // filt: trades ya filtrados por estrategia/periodo/resultado/búsqueda -> curvas acumuladas
+  function buildEquityCurves(filt) {
+    const chron = [...filt].filter(r => r.ts > 0 && Number.isFinite(r.pnl)).sort((a, b) => a.ts - b.ts);
+    const totalPts = [];
+    const byStrat = {};
+    const cum = {};
+    let cumTot = 0;
+    for (const r of chron) {
+      cumTot += r.pnl;
+      totalPts.push({ time: Math.floor(r.ts / 1000), value: cumTot });
+      const k = r.strat || "Otros";
+      if (!byStrat[k]) { byStrat[k] = []; cum[k] = 0; }
+      cum[k] += r.pnl;
+      byStrat[k].push({ time: Math.floor(r.ts / 1000), value: cum[k] });
+    }
+    const dedup = (pts) => {
+      const out = []; const seen = new Set();
+      for (const p of pts) {
+        let t = p.time;
+        while (seen.has(t)) t += 1;
+        seen.add(t);
+        out.push({ time: t, value: Number(p.value.toFixed(2)) });
+      }
+      return out;
+    };
+    return { total: dedup(totalPts), byStrat: Object.fromEntries(Object.entries(byStrat).map(([k, v]) => [k, dedup(v)])) };
+  }
+
+  function buildDrawdown(pts) {
+    let peak = -Infinity;
+    return pts.map(p => { if (p.value > peak) peak = p.value; return { time: p.time, value: Number((p.value - peak).toFixed(2)) }; });
+  }
+
+  function renderEqComparison(filt) {
     const el = document.getElementById("pl-eq-chart");
+    const del = document.getElementById("pl-dd-chart");
+    const pillsEl = document.getElementById("eq-cmp-pills");
+    const sub = document.getElementById("eq-cmp-sub");
     if (!el || el.clientWidth < 10) return;
-    if (!plEqChart) {
-      plEqChart = LightweightCharts.createChart(el, {
-        layout: { background: { color: "transparent" }, textColor: "#6B7487", fontFamily: "JetBrains Mono", fontSize: 10 },
-        grid: { vertLines: { color: "rgba(35,41,56,0.35)" }, horzLines: { color: "rgba(35,41,56,0.35)" } },
-        rightPriceScale: { borderColor: "#232938" },
-        timeScale: { borderColor: "#232938", timeVisible: true },
-        autoSize: true,
-      });
-      plEqSeries = plEqChart.addBaselineSeries({
-        baseValue: { type: "price", price: 0 },
-        topLineColor: "#10D982", topFillColor1: "rgba(16,217,130,0.28)", topFillColor2: "rgba(16,217,130,0.02)",
-        bottomLineColor: "#F04452", bottomFillColor1: "rgba(240,68,82,0.02)", bottomFillColor2: "rgba(240,68,82,0.28)",
-        lineWidth: 2,
-      });
+    const curves = buildEquityCurves(filt);
+    const keys = ["total", ...Object.keys(curves.byStrat).filter(k => curves.byStrat[k].length)];
+    if (!keys.length) {
+      el.innerHTML = `<div class="muted mono" style="font-size:11px;padding:8px;">Sin trades para curva de equity</div>`;
+      del.innerHTML = "";
+      if (sub) sub.textContent = "—";
+      if (pillsEl) pillsEl.innerHTML = "";
+      eqCmpChart = null; ddChart = null; eqCmpSeriesMap = {}; ddSeriesMap = {}; eqCmpVisible = null;
+      return;
     }
-    const sorted = [...filt].filter(r => r.ts > 0).sort((a, b) => a.ts - b.ts);
-    let cum = 0;
-    const pts = [];
-    const seen = new Set();
-    for (const r of sorted) {
-      cum += r.pnl;
-      let t = Math.floor(r.ts / 1000);
-      while (seen.has(t)) t += 1;
-      seen.add(t);
-      pts.push({ time: t, value: cum });
-    }
-    const sub = document.getElementById("hi-curve-sub");
-    if (pts.length) {
-      plEqSeries.setData(pts);
-      plEqChart.timeScale().fitContent();
-      if (sub) sub.textContent = `${pts.length} trades · Acumulado ${fmtUsd(cum, true)}`;
-    } else {
-      plEqSeries.setData([]);
-      if (sub) sub.textContent = "Sin datos";
+    // Pills de toggle (Total + una por estrategia presente en el filtro)
+    if (eqCmpVisible === null) eqCmpVisible = new Set(keys);
+    keys.forEach(k => { if (!eqCmpVisible.has(k)) eqCmpVisible.add(k); });
+    pillsEl.innerHTML = keys.map(k => {
+      const label = k === "total" ? "Total" : k;
+      return `<button class="pill ${eqCmpVisible.has(k) ? "active" : ""}" data-eqk="${k}">${label}</button>`;
+    }).join("");
+    pillsEl.querySelectorAll("[data-eqk]").forEach(b => {
+      b.addEventListener("click", () => {
+        const k = b.dataset.eqk;
+        if (eqCmpVisible.has(k)) {
+          if (eqCmpVisible.size > 1) eqCmpVisible.delete(k);
+        } else eqCmpVisible.add(k);
+        renderEqComparison(filt);
+      });
+    });
+
+    // --- Curva de equity (misma gráfica, múltiples series) ---
+    if (!eqCmpChart) eqCmpChart = LightweightCharts.createChart(el, EQ_CHART_OPTS);
+    const visibleKeys = keys.filter(k => eqCmpVisible.has(k));
+    // Quitar series sobrantes
+    Object.keys(eqCmpSeriesMap).forEach(k => {
+      if (!visibleKeys.includes(k)) { try { eqCmpChart.removeSeries(eqCmpSeriesMap[k]); } catch (_) {} delete eqCmpSeriesMap[k]; }
+    });
+    visibleKeys.forEach(k => {
+      const pts = k === "total" ? curves.total : curves.byStrat[k];
+      if (!eqCmpSeriesMap[k]) eqCmpSeriesMap[k] = eqCmpChart.addLineSeries({ color: eqColor(k, visibleKeys.indexOf(k)), lineWidth: k === "total" ? 2 : 1.5, lastValueVisible: true, priceLineVisible: false });
+      eqCmpSeriesMap[k].applyOptions({ color: eqColor(k, visibleKeys.indexOf(k)) });
+      eqCmpSeriesMap[k].setData(pts);
+    });
+    if (visibleKeys.length) eqCmpChart.timeScale().fitContent();
+    const lastTot = curves.total.length ? curves.total[curves.total.length - 1].value : 0;
+    if (sub) sub.textContent = `${curves.total.length} puntos · ${Object.keys(curves.byStrat).length} estrategias · Acumulado ${fmtUsd(lastTot, true)}`;
+
+    // --- Drawdown debajo ---
+    if (!ddChart) ddChart = LightweightCharts.createChart(del, EQ_CHART_OPTS);
+    const ddVisible = visibleKeys.filter(k => curves[k === "total" ? "total" : (curves.byStrat[k] || [])].length);
+    Object.keys(ddSeriesMap).forEach(k => { if (!ddVisible.includes(k)) { try { ddChart.removeSeries(ddSeriesMap[k]); } catch (_) {} delete ddSeriesMap[k]; } });
+    ddVisible.forEach(k => {
+      const pts = k === "total" ? curves.total : curves.byStrat[k];
+      const dd = buildDrawdown(pts);
+      if (!ddSeriesMap[k]) ddSeriesMap[k] = ddChart.addLineSeries({ color: k === "total" ? "#F04452" : eqColor(k, visibleKeys.indexOf(k)), lineWidth: 1, lastValueVisible: false, priceLineVisible: false });
+      ddSeriesMap[k].setData(dd);
+    });
+    if (ddVisible.length) ddChart.timeScale().fitContent();
+  }
+
+  // ================= EDGE VIVO: ROLLO 30 / 60 TRADES =================
+  function edgeStats(trades) {
+    const n = trades.length;
+    const wins = trades.filter(t => t.pnl > 0);
+    const losses = trades.filter(t => t.pnl <= 0);
+    const gw = wins.reduce((a, t) => a + t.pnl, 0);
+    const gl = Math.abs(losses.reduce((a, t) => a + t.pnl, 0));
+    const wr = n ? wins.length / n : 0;
+    const pf = gl > 0 ? gw / gl : (gw > 0 ? 99.9 : 0);
+    const avgW = wins.length ? gw / wins.length : 0;
+    const avgL = losses.length ? gl / losses.length : 0;
+    let expR;
+    if (losses.length > 0) expR = (gw - gl) / (n * avgL);     // expectancy en R (1R = pérdida promedio)
+    else if (wins.length > 0) expR = gw / (n * avgW || 1);    // solo ganadores ≈ +1R
+    else expR = 0;
+    return { n, wr, pf, expR };
+  }
+
+  function renderEdgeVivo(filt) {
+    const body = document.getElementById("edge-body");
+    const sub = document.getElementById("edge-sub");
+    if (!body) return;
+    const chron = [...filt].filter(r => Number.isFinite(r.pnl)).sort((a, b) => a.ts - b.ts);
+    if (sub) sub.textContent = `Esperanza (R) y Profit Factor en rollo de trades cerrados · ${chron.length} trades en el filtro actual (1R = pérdida promedio)`;
+    body.innerHTML = "";
+    for (const w of [30, 60]) {
+      const win = chron.slice(-w);
+      const n = win.length;
+      const row = document.createElement("div");
+      row.style.display = "flex"; row.style.flexDirection = "column"; row.style.gap = "7px";
+      if (n < w) {
+        row.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--bg-2); border:1px solid var(--border); border-radius:8px;">
+            <div>
+              <div class="card-title" style="margin:0;font-size:11px;">Últimos ${w} trades</div>
+              <div class="muted" style="font-size:10px;">${n} de ${w} cerrados necesarios</div>
+            </div>
+            <div class="mono muted" style="font-size:11px;">Insuficiente</div>
+          </div>
+          <div class="eq-alert" style="background:rgba(245,166,35,0.10); border:1px dashed rgba(245,166,35,0.45); color:var(--amber); border-radius:8px;">
+            <b>Pocos trades / datos insuficientes</b> — se requieren ${w} trades cerrados para afirmar edge; hay ${n}. No se afirma ventaja estadística.
+          </div>`;
+      } else {
+        const s = edgeStats(win);
+        const pfBad = s.pf < 1;
+        row.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--bg-2); border:1px solid var(--border); border-radius:8px;">
+            <div>
+              <div class="card-title" style="margin:0;font-size:11px;">Últimos ${w} trades</div>
+              <div class="mono muted" style="font-size:10px;">${n} trades · WR ${(s.wr * 100).toFixed(1)}%</div>
+            </div>
+            <div style="display:flex; gap:16px; align-items:center;">
+              <div style="display:flex; flex-direction:column; gap:2px;"><div class="muted" style="font-size:10px;">Expectancy (R)</div><div class="mono ${cls(s.expR)}" style="font-size:13px; font-weight:700;">${s.expR.toFixed(2)}R</div></div>
+              <div style="display:flex; flex-direction:column; gap:2px;"><div class="muted" style="font-size:10px;">Profit Factor</div><div class="mono ${cls(s.pf - 1)}" style="font-size:13px; font-weight:700;">${s.pf.toFixed(2)}</div></div>
+            </div>
+          </div>
+          <div class="eq-alert" style="border-radius:8px; ${pfBad ? "background:rgba(240,68,82,0.10); border:1px solid rgba(240,68,82,0.35); color:#F04452;" : "background:rgba(16,217,130,0.10); border:1px solid rgba(16,217,130,0.30); color:#10D982;"}">
+            ${pfBad ? `<b>⚠ Edge bajo:</b> PF ${s.pf.toFixed(2)} < 1 en los últimos ${w} trades — expectativa por trade negativa.` : `<b>Edge OK:</b> PF ${s.pf.toFixed(2)} ≥ 1 · esperanza ${s.expR >= 0 ? "positiva" : "no positiva"} (${s.expR.toFixed(2)}R) en los últimos ${w} trades.`}
+          </div>`;
+      }
+      body.appendChild(row);
     }
   }
 
@@ -2559,7 +2725,7 @@
     const eEl = document.getElementById("hi-ext");
     if (eEl) eEl.innerHTML = filt.length ? `<span class="pos">${fmtUsd(best, true)}</span> / <span class="neg">${fmtUsd(worst, true)}</span>` : "—";
 
-    setTimeout(() => renderPlChart(filt), 30);
+    setTimeout(() => { renderEqComparison(filt); renderEdgeVivo(filt); }, 30);
 
     // Strategy Breakdown Cards
     const bySt = {};
