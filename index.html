@@ -467,6 +467,7 @@
               <button class="pill active" data-hlw="hl1" onclick="setHlWallet('hl1')">HL #1 (V2+Wick)</button>
               <button class="pill" data-hlw="hl2" onclick="setHlWallet('hl2')">HL #2 (FeeMom)</button>
               <button class="pill" data-hlw="hl3" onclick="setHlWallet('hl3')">HL #3 (DexVol)</button>
+              <button class="pill" data-hlw="hl4" onclick="setHlWallet('hl4')">HL #4 (BASE_R4_45)</button>
             </div>
             <span class="mono muted" style="font-size:11px;" id="hl-active-addr">—</span>
           </div>
@@ -818,7 +819,7 @@
         <div class="card" style="margin-bottom:14px;">
           <div class="card-hd">
             <div class="card-title" style="margin:0;">Curva P&amp;L Combinada (Dinero Real)</div>
-            <span class="mono muted" style="font-size:11px;" id="gl-curve-sub">HL #1 + #2 + #3 + Polymarket</span>
+            <span class="mono muted" style="font-size:11px;" id="gl-curve-sub">HL #1 + #2 + #3 + #4 + Polymarket</span>
           </div>
           <div id="gl-eq-chart" style="width:100%; height:220px;"></div>
         </div>
@@ -828,7 +829,7 @@
         <div class="card">
           <div class="card-hd">
             <div class="card-title">Comparativa por Estrategia (Dinero Real)</div>
-            <span class="mono muted" style="font-size:11px;">HL #1 · HL #2 · HL #3 · Polymarket</span>
+            <span class="mono muted" style="font-size:11px;">HL #1 · HL #2 · HL #3 · HL #4 · Polymarket</span>
           </div>
           <div class="tbl-wrap">
             <table>
@@ -845,6 +846,7 @@
             <button class="pill active" data-hlw="hl1" onclick="setHlWallet('hl1')">HL #1 (V2+Wick)</button>
             <button class="pill" data-hlw="hl2" onclick="setHlWallet('hl2')">HL #2 (FeeMom)</button>
             <button class="pill" data-hlw="hl3" onclick="setHlWallet('hl3')">HL #3 (DexVol)</button>
+            <button class="pill" data-hlw="hl4" onclick="setHlWallet('hl4')">HL #4 (BASE_R4_45)</button>
           </div>
           <span class="mono muted" style="font-size:11px;" id="pl-acct-tag">—</span>
         </div>
@@ -892,6 +894,7 @@
                 <button class="pill" data-st="Wick 15m">Wick 15m</button>
                 <button class="pill" data-st="FeeMom">FeeMom</button>
                 <button class="pill" data-st="DexVol">DexVol</button>
+                <button class="pill" data-st="BASE_R4_45">BASE_R4_45</button>
               </div>
               <div class="pills" id="hi-res-pills">
                 <button class="pill active" data-res="all">Todos</button>
@@ -953,6 +956,10 @@
         <input id="cfg-hl3" type="text" placeholder="0x..." autocomplete="off" />
       </div>
       <div class="field">
+        <label>Wallet pública Hyperliquid #4 (BASE_R4_45, Opcional)</label>
+        <input id="cfg-hl4" type="text" placeholder="0x..." autocomplete="off" />
+      </div>
+      <div class="field">
         <label>URL Puente Bybit</label>
         <input id="cfg-hyro-url" type="url" autocomplete="off" />
       </div>
@@ -1003,10 +1010,10 @@
   const SESS_KEY = "quantdesk_sess_v1";
   const SESS_TTL_MS = 30 * 60 * 1000; // 30 minutos sin volver a pedir huella/contraseña
 
-  let CFG = null;          // { hlAddr, hl2Addr, hl3Addr, hyroUrl, hyroTok, polyAddr }
+  let CFG = null;          // { hlAddr, hl2Addr, hl3Addr, hl4Addr, hyroUrl, hyroTok, polyAddr }
   let SESSION_PASS = null;
   let activeAccount = "hl"; // "hl" | "hyro" | "poly"
-  let activeHlWallet = "hl1"; // "hl1" | "hl2" | "hl3"
+  let activeHlWallet = "hl1"; // "hl1" | "hl2" | "hl3" | "hl4"
   let activeTab = "overview"; // "overview" | "charts" | "history"
   let eqRange = "month";
   let pmEqRange = "30";
@@ -1202,6 +1209,7 @@
     if (!CFG) return "";
     if (activeHlWallet === "hl2" && CFG.hl2Addr) return CFG.hl2Addr;
     if (activeHlWallet === "hl3" && CFG.hl3Addr) return CFG.hl3Addr;
+    if (activeHlWallet === "hl4" && CFG.hl4Addr) return CFG.hl4Addr;
     return CFG.hlAddr || "";
   }
 
@@ -1340,6 +1348,7 @@
         ["hl1", CFG.hlAddr],
         ["hl2", CFG.hl2Addr],
         ["hl3", CFG.hl3Addr],
+        ["hl4", CFG.hl4Addr],
       ].filter(([k, a]) => k !== activeHlWallet && a && a.startsWith("0x"));
       if (otherWallets.length) {
         const resOther = await Promise.all(otherWallets.map(([, a]) => fetchHlWalletLite(a)));
@@ -1347,8 +1356,8 @@
           if (resOther[idx]) STATE.hlSummary[k] = resOther[idx];
         });
       }
-      ["hl1", "hl2", "hl3"].forEach(k => {
-        const a = k === "hl1" ? CFG.hlAddr : (k === "hl2" ? CFG.hl2Addr : CFG.hl3Addr);
+      ["hl1", "hl2", "hl3", "hl4"].forEach(k => {
+        const a = k === "hl1" ? CFG.hlAddr : (k === "hl2" ? CFG.hl2Addr : (k === "hl3" ? CFG.hl3Addr : CFG.hl4Addr));
         if (!a || !a.startsWith("0x")) delete STATE.hlSummary[k];
       });
 
@@ -2289,6 +2298,7 @@
       { key: "hl1", name: "HL #1 · V2 + Wick 15m", color: "#F59E0B", addr: CFG?.hlAddr },
       { key: "hl2", name: "HL #2 · FeeMom DN", color: "#10D982", addr: CFG?.hl2Addr },
       { key: "hl3", name: "HL #3 · DexVol DN", color: "#38BDF8", addr: CFG?.hl3Addr },
+      { key: "hl4", name: "HL #4 · BASE_R4_45", color: "#22D3EE", addr: CFG?.hl4Addr },
     ];
 
     const rows = [];
@@ -2368,7 +2378,7 @@
     const barEl = document.getElementById("gl-alloc-bar");
     const legEl = document.getElementById("gl-alloc-legend");
     const totAlloc = document.getElementById("gl-alloc-tot");
-    if (totAlloc) totAlloc.textContent = `${rows.filter(r => r.configured).length}/4 cuentas activas`;
+    if (totAlloc) totAlloc.textContent = `${rows.filter(r => r.configured).length}/5 cuentas activas`;
     if (barEl && legEl) {
       barEl.innerHTML = rows.filter(r => r.eq > 0).map(r => {
         const w = tot.eq > 0 ? (r.eq / tot.eq * 100) : 0;
@@ -2451,6 +2461,7 @@
     "Wick 15m": "#38BDF8",
     FeeMom: "#A855F7",
     DexVol: "#F472B6",
+    "BASE_R4_45": "#22D3EE",
     Polymarket: "#818CF8",
   };
   const EQ_HUES = ["#10D982", "#38BDF8", "#A855F7", "#F472B6", "#F5A623", "#22D3EE", "#FB7185", "#A78BFA"];
@@ -2649,7 +2660,7 @@
         : activeAccount.toUpperCase();
     }
 
-    const hlTag = activeHlWallet === "hl2" ? "FeeMom" : (activeHlWallet === "hl3" ? "DexVol" : null);
+    const hlTag = activeHlWallet === "hl2" ? "FeeMom" : (activeHlWallet === "hl3" ? "DexVol" : (activeHlWallet === "hl4" ? "BASE_R4_45" : null));
     const rows = activeAccount === "poly"
       ? (STATE.poly.closed || []).map(p => ({
           ts: toMs(p.last_event_at),
@@ -2853,6 +2864,7 @@
     document.getElementById("cfg-hl").value = CFG?.hlAddr || "";
     document.getElementById("cfg-hl2").value = CFG?.hl2Addr || "";
     document.getElementById("cfg-hl3").value = CFG?.hl3Addr || "";
+    document.getElementById("cfg-hl4").value = CFG?.hl4Addr || "";
     document.getElementById("cfg-hyro-url").value = CFG?.hyroUrl || "";
     document.getElementById("cfg-hyro-tok").value = CFG?.hyroTok || "";
     document.getElementById("cfg-poly").value = CFG?.polyAddr || "";
@@ -3105,6 +3117,7 @@
       hlAddr: document.getElementById("cfg-hl").value.trim(),
       hl2Addr: document.getElementById("cfg-hl2").value.trim(),
       hl3Addr: document.getElementById("cfg-hl3").value.trim(),
+      hl4Addr: document.getElementById("cfg-hl4").value.trim(),
       hyroUrl: document.getElementById("cfg-hyro-url").value.trim(),
       hyroTok: document.getElementById("cfg-hyro-tok").value.trim(),
       polyAddr: document.getElementById("cfg-poly").value.trim(),
