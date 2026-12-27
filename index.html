@@ -434,6 +434,10 @@
             <span>Bybit</span>
             <span class="acct-val" id="seg-hyro-eq">—</span>
           </button>
+          <button class="acct-btn" id="btn-acct-bingx" onclick="setAccount('bingx')">
+            <span>BingX</span>
+            <span class="acct-val" id="seg-bingx-eq">—</span>
+          </button>
           <button class="acct-btn" id="btn-acct-poly" onclick="setAccount('poly')">
             <span>Polymarket</span>
             <span class="acct-val" id="seg-poly-eq">—</span>
@@ -466,8 +470,6 @@
             <div class="pills" id="hl-wallet-pills">
               <button class="pill active" data-hlw="hl1" onclick="setHlWallet('hl1')">HL #1 (V2+Wick)</button>
               <button class="pill" data-hlw="hl2" onclick="setHlWallet('hl2')">HL #2 (FeeMom)</button>
-              <button class="pill" data-hlw="hl3" onclick="setHlWallet('hl3')">HL #3 (DexVol)</button>
-              <button class="pill" data-hlw="hl4" onclick="setHlWallet('hl4')">HL #4 (BASE_R4_45)</button>
             </div>
             <span class="mono muted" style="font-size:11px;" id="hl-active-addr">—</span>
           </div>
@@ -618,6 +620,100 @@
                 <span class="mono muted" style="font-size:10px;" id="hy-qual-tag">—</span>
               </div>
               <div id="hy-qual-wrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BingX Summary -->
+        <div id="ov-bingx" style="display:none;">
+          <div id="bingx-empty" class="card" style="display:none;">
+            <div class="card-hd"><div class="card-title">Puente BingX</div></div>
+            <p class="sub" style="margin-bottom:12px;">Configura la URL y Token del puente de solo lectura en <b>Config</b> para ver tu cuenta en vivo.</p>
+            <button class="btn btn-sm" onclick="openConfigModal()">Abrir Config</button>
+          </div>
+
+          <div id="bingx-body">
+            <div class="kpi-grid">
+              <div class="card"><div class="card-title">Equity BingX</div><div class="kpi-num" id="bx-k-eq">$—</div><div class="kpi-sub" id="bx-k-bal">Wallet — · uPnL —</div></div>
+              <div class="card"><div class="card-title">PnL Diario</div><div class="kpi-num" id="bx-k-day">$—</div><div class="kpi-sub" id="bx-k-day-cush">Colchón hoy: —</div></div>
+              <div class="card"><div class="card-title">Drawdown desde Pico</div><div class="kpi-num" id="bx-k-dd">—</div><div class="kpi-sub" id="bx-k-dd-cush">Pico — · colchón —</div></div>
+              <div class="card"><div class="card-title">Exposición</div><div class="kpi-num" id="bx-k-heat">$—</div><div class="kpi-sub" id="bx-k-lev">Expo — · —</div></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">Salud de Cuenta</div>
+                  <span class="mono" style="font-size:11px; font-weight:700;" id="bx-status">ACTIVO</span>
+                </div>
+                <div class="meter">
+                  <div class="meter-top"><span>Drawdown Máximo</span><span id="bx-m-dd-txt">0%</span></div>
+                  <div class="meter-track"><div class="meter-fill" id="bx-m-dd" style="width:0%; background:var(--red);"></div></div>
+                </div>
+                <div class="meter">
+                  <div class="meter-top"><span>Límite Diario</span><span id="bx-m-day-txt">0%</span></div>
+                  <div class="meter-track"><div class="meter-fill" id="bx-m-day" style="width:0%; background:var(--amber);"></div></div>
+                </div>
+                <div class="meter">
+                  <div class="meter-top"><span>Racha de Pérdidas</span><span id="bx-m-consec-txt">0 / 0</span></div>
+                  <div class="meter-track"><div class="meter-fill" id="bx-m-consec" style="width:0%; background:var(--amber);"></div></div>
+                </div>
+                <div class="hyro-mini-stats">
+                  <div class="mini-box"><span class="lbl">Win Rate</span><b id="bx-s-wr">—</b></div>
+                  <div class="mini-box"><span class="lbl">Profit Factor</span><b id="bx-s-pf">—</b></div>
+                  <div class="mini-box"><span class="lbl">Expectancy</span><b id="bx-s-exp">—</b></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">Posiciones Abiertas</div>
+                  <span class="mono muted" style="font-size:10px;" id="bx-ord-tag">0 órdenes</span>
+                </div>
+                <div class="tbl-wrap">
+                  <table>
+                    <thead><tr><th>Activo</th><th>Lado</th><th class="num-r">Entry</th><th class="num-r">SL</th><th class="num-r">Riesgo</th><th class="num-r">uPnL</th></tr></thead>
+                    <tbody id="bx-pos-body"><tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:14px;">
+              <div class="card-hd">
+                <div class="card-title">Curva de Capital</div>
+                <span class="mono muted" style="font-size:10px;" id="bx-eq-sub">—</span>
+              </div>
+              <div id="bx-eq-chart" style="height:230px; width:100%;"></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">Calendario PnL Diario</div>
+                  <span class="mono muted" style="font-size:10px;" id="bx-cal-wl">—</span>
+                </div>
+                <div id="bx-cal" class="cal-grid"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-hd">
+                  <div class="card-title">Rendimiento por Grupo</div>
+                  <div class="pills" id="bx-brk-pills">
+                    <button class="pill active" data-bxbrk="strats">Estrategias</button>
+                    <button class="pill" data-bxbrk="coins">Monedas</button>
+                  </div>
+                </div>
+                <div id="bx-coins-bars"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <div class="card-title">Calidad de Trades (Payoff &amp; Rachas)</div>
+                <span class="mono muted" style="font-size:10px;" id="bx-qual-tag">—</span>
+              </div>
+              <div id="bx-qual-wrap"></div>
             </div>
           </div>
         </div>
@@ -800,7 +896,7 @@
 
       <section id="view-global" class="view">
         <div class="kpi-grid" style="margin-bottom:14px; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));">
-          <div class="card"><div class="card-title">Equity Total Real</div><div class="kpi-num" id="gl-eq">$0.00</div><div class="kpi-sub" id="gl-eq-sub">HL + Polymarket</div></div>
+          <div class="card"><div class="card-title">Equity Total Real</div><div class="kpi-num" id="gl-eq">$0.00</div><div class="kpi-sub" id="gl-eq-sub">HL + BingX + Polymarket</div></div>
           <div class="card"><div class="card-title">PnL 24H</div><div class="kpi-num" id="gl-day">$0.00</div><div class="kpi-sub" id="gl-day-pct">—</div></div>
           <div class="card"><div class="card-title">PnL 7D</div><div class="kpi-num" id="gl-wk">$0.00</div><div class="kpi-sub" id="gl-wk-pct">—</div></div>
           <div class="card"><div class="card-title">PnL 30D</div><div class="kpi-num" id="gl-mo">$0.00</div><div class="kpi-sub" id="gl-mo-pct">—</div></div>
@@ -819,7 +915,7 @@
         <div class="card" style="margin-bottom:14px;">
           <div class="card-hd">
             <div class="card-title" style="margin:0;">Curva P&amp;L Combinada (Dinero Real)</div>
-            <span class="mono muted" style="font-size:11px;" id="gl-curve-sub">HL #1 + #2 + #3 + #4 + Polymarket</span>
+            <span class="mono muted" style="font-size:11px;" id="gl-curve-sub">HL #1 + #2 + BingX + Polymarket</span>
           </div>
           <div id="gl-eq-chart" style="width:100%; height:220px;"></div>
         </div>
@@ -829,7 +925,7 @@
         <div class="card">
           <div class="card-hd">
             <div class="card-title">Comparativa por Estrategia (Dinero Real)</div>
-            <span class="mono muted" style="font-size:11px;">HL #1 · HL #2 · HL #3 · HL #4 · Polymarket</span>
+            <span class="mono muted" style="font-size:11px;">HL #1 · HL #2 · BingX · Polymarket</span>
           </div>
           <div class="tbl-wrap">
             <table>
@@ -845,8 +941,6 @@
           <div class="pills" id="pl-wallet-pills" style="display:none;">
             <button class="pill active" data-hlw="hl1" onclick="setHlWallet('hl1')">HL #1 (V2+Wick)</button>
             <button class="pill" data-hlw="hl2" onclick="setHlWallet('hl2')">HL #2 (FeeMom)</button>
-            <button class="pill" data-hlw="hl3" onclick="setHlWallet('hl3')">HL #3 (DexVol)</button>
-            <button class="pill" data-hlw="hl4" onclick="setHlWallet('hl4')">HL #4 (BASE_R4_45)</button>
           </div>
           <span class="mono muted" style="font-size:11px;" id="pl-acct-tag">—</span>
         </div>
@@ -893,8 +987,12 @@
                 <button class="pill" data-st="V2 4H">V2 4H</button>
                 <button class="pill" data-st="Wick 15m">Wick 15m</button>
                 <button class="pill" data-st="FeeMom">FeeMom</button>
-                <button class="pill" data-st="DexVol">DexVol</button>
-                <button class="pill" data-st="BASE_R4_45">BASE_R4_45</button>
+              </div>
+              <div class="pills" id="hi-bxstr-pills" style="display:none;">
+                <button class="pill active" data-bxs="all">Todas</button>
+                <button class="pill" data-bxs="FR6 30M">FR6 30M</button>
+                <button class="pill" data-bxs="Spot Fade">Spot Fade</button>
+                <button class="pill" data-bxs="Delisting Short">Delisting Short</button>
               </div>
               <div class="pills" id="hi-res-pills">
                 <button class="pill active" data-res="all">Todos</button>
@@ -952,20 +1050,20 @@
         <input id="cfg-hl2" type="text" placeholder="0x..." autocomplete="off" />
       </div>
       <div class="field">
-        <label>Wallet pública Hyperliquid #3 (DexVol DN, Opcional)</label>
-        <input id="cfg-hl3" type="text" placeholder="0x..." autocomplete="off" />
-      </div>
-      <div class="field">
-        <label>Wallet pública Hyperliquid #4 (BASE_R4_45, Opcional)</label>
-        <input id="cfg-hl4" type="text" placeholder="0x..." autocomplete="off" />
-      </div>
-      <div class="field">
         <label>URL Puente Bybit</label>
         <input id="cfg-hyro-url" type="url" autocomplete="off" />
       </div>
       <div class="field">
         <label>Token Bearer Bybit</label>
         <input id="cfg-hyro-tok" type="password" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>URL Puente BingX (Opcional · usa la del puente Bybit si está vacío)</label>
+        <input id="cfg-bingx-url" type="url" placeholder="Usa la URL del Puente Bybit" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>Token Bearer BingX (Opcional)</label>
+        <input id="cfg-bingx-tok" type="password" placeholder="Usa el Token del Puente Bybit" autocomplete="off" />
       </div>
       <div class="field">
         <label>Wallet pública Polymarket</label>
@@ -983,7 +1081,7 @@
       </div>
 
       <div class="field" style="padding-top:12px; border-top:1px solid var(--border);">
-        <label>Notificaciones Push (Entradas y Cierres · HL y Bybit)</label>
+        <label>Notificaciones Push (Entradas y Cierres · HL, Bybit y BingX)</label>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <button class="btn btn-sm" id="btn-enable-push">Activar en este dispositivo</button>
           <button class="btn btn-sm" id="btn-test-push">Probar alerta</button>
@@ -1010,10 +1108,10 @@
   const SESS_KEY = "quantdesk_sess_v1";
   const SESS_TTL_MS = 30 * 60 * 1000; // 30 minutos sin volver a pedir huella/contraseña
 
-  let CFG = null;          // { hlAddr, hl2Addr, hl3Addr, hl4Addr, hyroUrl, hyroTok, polyAddr }
+  let CFG = null;          // { hlAddr, hl2Addr, hyroUrl, hyroTok, bingxUrl, bingxTok, polyAddr }
   let SESSION_PASS = null;
-  let activeAccount = "hl"; // "hl" | "hyro" | "poly"
-  let activeHlWallet = "hl1"; // "hl1" | "hl2" | "hl3" | "hl4"
+  let activeAccount = "hl"; // "hl" | "hyro" | "bingx" | "poly"
+  let activeHlWallet = "hl1"; // "hl1" | "hl2"
   let activeTab = "overview"; // "overview" | "charts" | "history"
   let eqRange = "month";
   let pmEqRange = "30";
@@ -1022,6 +1120,7 @@
   const PM_CLOSED_PER_PAGE = 6;
   let hlBrkMode = "coins";
   let hyBrkMode = "strats";
+  let bxBrkMode = "strats";
   let ordScope = "sym";
   let histResFilter = "all";
   let histStratFilter = "all";
@@ -1036,10 +1135,11 @@
     positions: [], orders: [], fills: [], portfolio: {}, mids: {},
     hlSummary: {},
     hyro: null,
+    bingx: null,
     poly: { cash: 0, open: [], closed: [], activity: [] },
   };
 
-  let curSymByAcct = { hl: null, hyro: null };
+  let curSymByAcct = { hl: null, hyro: null, bingx: null };
   let curTf = "1h";
   let eqChart = null, eqSeries = null;
   let plEqChart = null, plEqSeries = null;
@@ -1047,6 +1147,7 @@
   let ddChart = null, ddSeriesMap = {};
   let glEqChart = null, glEqSeries = null;
   let pmEqChart = null, pmEqSeries = null;
+  let bxEqChart = null, bxEqSeries = null;
   let cChart = null, cSeries = null, vSeries = null;
   let priceLines = [], indSeries = [], lastBars = [];
   let chartReqId = 0, pollTimer = null;
@@ -1084,6 +1185,13 @@
     if (v >= 1000) return `$${v.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
     if (v >= 1) return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
     return `$${v.toFixed(5)}`;
+  };
+  const fmtPxAlt = (n) => {
+    const v = Number(n || 0);
+    if (!v) return "—";
+    if (v >= 1) return fmtPx(v);
+    const dec = Math.max(5, Math.min(10, Math.ceil(-Math.log10(v)) + 3));
+    return `$${v.toFixed(dec)}`;
   };
   const cls = (v) => (Number(v) > 0 ? "pos" : Number(v) < 0 ? "neg" : "");
   const isPurr = (c) => { const s = String(c || "").toUpperCase(); return s === "PURR" || s === "PURR/USDC" || s === "@0"; };
@@ -1185,6 +1293,10 @@
   }
 
   function detectMode(acct, sym) {
+    if (acct === "bingx") {
+      const bp = (STATE.bingx?.positions || []).find(p => p.symbol === sym);
+      return { tf: "15m", lbl: bp?.strategy || "FR6 30M", ema: 20 };
+    }
     if (acct === "hyro") {
       const hp = (STATE.hyro?.positions || []).find(p => p.symbol === sym);
       const ho = (STATE.hyro?.open_orders || []).filter(o => o.symbol === sym && !o.reduce_only);
@@ -1208,8 +1320,6 @@
   function getActiveHlAddr() {
     if (!CFG) return "";
     if (activeHlWallet === "hl2" && CFG.hl2Addr) return CFG.hl2Addr;
-    if (activeHlWallet === "hl3" && CFG.hl3Addr) return CFG.hl3Addr;
-    if (activeHlWallet === "hl4" && CFG.hl4Addr) return CFG.hl4Addr;
     return CFG.hlAddr || "";
   }
 
@@ -1313,6 +1423,16 @@
           if (hr.ok) STATE.hyro = await hr.json();
         } catch (_) {}
       }
+      const bxBase = (CFG.bingxUrl || CFG.hyroUrl || "").replace(/\/$/, "");
+      const bxTok = CFG.bingxTok || CFG.hyroTok || "";
+      if (bxBase) {
+        try {
+          const br = await fetch(`${bxBase}/api/bingx`, {
+            headers: bxTok ? { Authorization: `Bearer ${bxTok}` } : {},
+          });
+          if (br.ok) STATE.bingx = await br.json();
+        } catch (_) {}
+      }
 
       if (CFG.polyAddr && CFG.polyAddr.startsWith("0x")) {
         const pu = CFG.polyAddr.trim();
@@ -1347,8 +1467,6 @@
       const otherWallets = [
         ["hl1", CFG.hlAddr],
         ["hl2", CFG.hl2Addr],
-        ["hl3", CFG.hl3Addr],
-        ["hl4", CFG.hl4Addr],
       ].filter(([k, a]) => k !== activeHlWallet && a && a.startsWith("0x"));
       if (otherWallets.length) {
         const resOther = await Promise.all(otherWallets.map(([, a]) => fetchHlWalletLite(a)));
@@ -1356,8 +1474,8 @@
           if (resOther[idx]) STATE.hlSummary[k] = resOther[idx];
         });
       }
-      ["hl1", "hl2", "hl3", "hl4"].forEach(k => {
-        const a = k === "hl1" ? CFG.hlAddr : (k === "hl2" ? CFG.hl2Addr : (k === "hl3" ? CFG.hl3Addr : CFG.hl4Addr));
+      ["hl1", "hl2"].forEach(k => {
+        const a = k === "hl1" ? CFG.hlAddr : CFG.hl2Addr;
         if (!a || !a.startsWith("0x")) delete STATE.hlSummary[k];
       });
 
@@ -1691,6 +1809,155 @@
     renderTradeQuality("hy-qual-wrap", "hy-qual-tag", closed.map(t => ({ pnl: t.pnl || 0, side: t.side, ts: t.ts })));
   }
 
+  function renderBingxEqChart() {
+    const h = STATE.bingx;
+    const el = document.getElementById("bx-eq-chart");
+    if (!h || !el || el.clientWidth < 10) return;
+    if (!bxEqChart) {
+      bxEqChart = LightweightCharts.createChart(el, {
+        layout: { background: { color: "transparent" }, textColor: "#6B7487", fontFamily: "JetBrains Mono", fontSize: 10 },
+        grid: { vertLines: { color: "rgba(35,41,56,0.35)" }, horzLines: { color: "rgba(35,41,56,0.35)" } },
+        rightPriceScale: { borderColor: "#232938" },
+        timeScale: { borderColor: "#232938", timeVisible: true },
+        autoSize: true,
+      });
+      bxEqSeries = bxEqChart.addAreaSeries({
+        lineColor: "#10D982", topColor: "rgba(16,217,130,0.22)", bottomColor: "rgba(16,217,130,0.0)", lineWidth: 2,
+      });
+    }
+    const baseEq = Number(h.initial_balance ?? 0);
+    const totalEq = Number(h.equity ?? baseEq);
+    const closed = h.closed_trades || [];
+    const chron = [...closed]
+      .filter(t => Number(t.ts) > 0)
+      .sort((a, b) => Number(a.ts) - Number(b.ts));
+    const pts = [];
+    let running = baseEq;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (chron.length) {
+      const t0 = Math.min(Math.floor(chron[0].ts / 1000) - 1800, nowSec - 1800);
+      pts.push({ time: t0, value: Number(baseEq.toFixed(2)) });
+      for (const t of chron) {
+        running += Number(t.pnl || 0);
+        const tsSec = Math.floor(Number(t.ts) / 1000);
+        const last = pts[pts.length - 1];
+        if (last && tsSec <= last.time) last.value = Number(running.toFixed(2));
+        else pts.push({ time: tsSec, value: Number(running.toFixed(2)) });
+      }
+    } else {
+      pts.push({ time: nowSec - 3600, value: Number(baseEq.toFixed(2)) });
+    }
+    if (nowSec > pts[pts.length - 1].time) pts.push({ time: nowSec, value: Number(totalEq.toFixed(2)) });
+    else pts[pts.length - 1].value = Number(totalEq.toFixed(2));
+
+    const up = pts[pts.length - 1].value >= pts[0].value;
+    bxEqSeries.applyOptions({
+      lineColor: up ? "#10D982" : "#F04452",
+      topColor: up ? "rgba(16,217,130,0.20)" : "rgba(240,68,82,0.20)",
+      bottomColor: "rgba(0,0,0,0)",
+    });
+    bxEqSeries.setData(pts);
+    bxEqChart.timeScale().fitContent();
+    const sub = document.getElementById("bx-eq-sub");
+    if (sub) {
+      const totPnl = totalEq - baseEq;
+      const pct = baseEq > 0 ? (totPnl / baseEq) * 100 : 0;
+      sub.textContent = `Base ${fmtUsd(baseEq)} -> ${fmtUsd(totalEq)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%) · ${closed.length} cerrados`;
+    }
+  }
+
+  function renderBingxOverview() {
+    const h = STATE.bingx;
+    if (!h || h.ok === false) {
+      document.getElementById("seg-bingx-eq").textContent = (CFG?.bingxUrl || CFG?.hyroUrl) ? "Offline" : "—";
+      document.getElementById("bingx-empty").style.display = "block";
+      document.getElementById("bingx-body").style.display = "none";
+      return;
+    }
+    document.getElementById("bingx-empty").style.display = "none";
+    document.getElementById("bingx-body").style.display = "block";
+
+    const eq = Number(h.equity || 0);
+    const rules = h.rules || {}, risk = h.risk || {}, st = h.stats || {};
+    const positions = h.positions || [], orders = h.open_orders || [], closed = h.closed_trades || [];
+
+    document.getElementById("seg-bingx-eq").textContent = fmtUsd(eq);
+    document.getElementById("bx-k-eq").textContent = fmtUsd(eq);
+    document.getElementById("bx-k-bal").textContent = `Wallet ${fmtUsd(h.wallet_balance || eq)} · uPnL ${fmtUsd(h.unrealized_pnl || 0, true)}`;
+
+    const dEl = document.getElementById("bx-k-day");
+    dEl.textContent = fmtUsd(h.daily_pnl, true); dEl.className = `kpi-num ${cls(h.daily_pnl)}`;
+    document.getElementById("bx-k-day-cush").textContent = `Colchón hoy: ${fmtUsd(rules.daily_cushion_usd ?? 0)}`;
+
+    const ddPct = Number(h.drawdown_pct || rules.dd_pct || 0);
+    const maxDd = Number(rules.max_dd_pct || 32);
+    const ddEl = document.getElementById("bx-k-dd");
+    ddEl.textContent = `${ddPct.toFixed(2)}%`;
+    ddEl.className = `kpi-num ${maxDd > 0 && ddPct >= maxDd * 0.8 ? "neg" : (maxDd > 0 && ddPct >= maxDd * 0.5 ? "amb" : "pos")}`;
+    document.getElementById("bx-k-dd-cush").textContent = `Pico ${fmtUsd(h.equity_peak || eq)} · colchón ${fmtUsd(rules.dd_cushion_usd ?? 0)}`;
+
+    const noSl = Number(risk.no_sl_count || 0);
+    const hEl = document.getElementById("bx-k-heat");
+    hEl.textContent = `${fmtUsd(risk.open_heat_usd || 0)} (${Number(risk.open_heat_pct || 0).toFixed(1)}%)`;
+    hEl.className = `kpi-num ${noSl > 0 ? "neg" : ""}`;
+    document.getElementById("bx-k-lev").textContent = `Expo ${Number(risk.gross_leverage || 0).toFixed(2)}x · ${noSl > 0 ? "SIN SL" : "SL OK"}`;
+
+    const stEl = document.getElementById("bx-status");
+    if (h.kill_switch_active) {
+      stEl.textContent = "KILL SWITCH"; stEl.style.color = "var(--red)";
+      stEl.title = h.kill_switch_reason || "";
+    } else {
+      stEl.textContent = "ACTIVO"; stEl.style.color = "var(--green)";
+      stEl.title = h.kill_switch_reason || "Operativa normal";
+    }
+
+    document.getElementById("bx-m-dd-txt").textContent = `${ddPct.toFixed(2)}% / ${maxDd.toFixed(0)}%`;
+    document.getElementById("bx-m-dd").style.width = `${Math.max(0, Math.min(100, maxDd > 0 ? (ddPct / maxDd) * 100 : 0))}%`;
+    const dayLossPct = Number(rules.daily_loss_pct || 0);
+    const maxDay = Number(rules.max_daily_loss_pct || 22);
+    document.getElementById("bx-m-day-txt").textContent = `${dayLossPct.toFixed(2)}% / ${maxDay.toFixed(0)}%`;
+    document.getElementById("bx-m-day").style.width = `${Math.max(0, Math.min(100, maxDay > 0 ? (dayLossPct / maxDay) * 100 : 0))}%`;
+    const consec = Number(h.consecutive_losses || 0);
+    const maxConsec = Number(rules.max_consec_losses || 15);
+    document.getElementById("bx-m-consec-txt").textContent = `${consec} / ${maxConsec}`;
+    document.getElementById("bx-m-consec").style.width = `${Math.max(0, Math.min(100, maxConsec > 0 ? (consec / maxConsec) * 100 : 0))}%`;
+
+    document.getElementById("bx-s-wr").textContent = `${Number(st.win_rate || 0).toFixed(1)}% (${st.wins || 0}/${st.total_trades || 0})`;
+    document.getElementById("bx-s-pf").textContent = Number(st.profit_factor || 0).toFixed(2);
+    const eEl = document.getElementById("bx-s-exp");
+    eEl.textContent = `${fmtUsd(st.expectancy || 0, true)}/tr`; eEl.className = cls(st.expectancy || 0);
+
+    document.getElementById("bx-ord-tag").textContent = `${orders.length} órdenes`;
+    document.getElementById("bx-pos-body").innerHTML = positions.length ? positions.map(p => `
+      <tr class="click-row" onclick="openChartFor('bingx','${p.symbol}')">
+        <td><b>${String(p.symbol || "").replace("-USDT", "")}</b><div class="mono muted" style="font-size:10px;">${p.strategy || ""}</div></td>
+        <td><span class="badge ${p.side === "LONG" ? "b-long" : "b-short"}">${p.side}</span></td>
+        <td class="num-r">${fmtPxAlt(p.entry_px)}</td>
+        <td class="num-r">${Number(p.sl_px || 0) > 0 ? fmtPxAlt(p.sl_px) : '<span class="neg">SIN SL</span>'}</td>
+        <td class="num-r">${fmtUsd(p.risk_usd || 0)}</td>
+        <td class="num-r ${cls(p.upnl)}"><b>${fmtUsd(p.upnl, true)}</b></td>
+      </tr>`).join("") : `<tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr>`;
+
+    renderCal("bx-cal", "bx-cal-wl", closed, "ts", "pnl");
+
+    const cMap = {};
+    for (const t of closed) {
+      const k = bxBrkMode === "strats" ? (t.strategy || "FR6 30M") : String(t.symbol || "").replace("-USDT", "");
+      if (!cMap[k]) cMap[k] = { name: k, pnl: 0, n: 0 };
+      cMap[k].pnl += Number(t.pnl || 0); cMap[k].n += 1;
+    }
+    if (bxBrkMode === "strats") {
+      for (const p of positions) {
+        const k = p.strategy || "FR6 30M";
+        if (!cMap[k]) cMap[k] = { name: k, pnl: 0, n: 0 };
+        cMap[k].pnl += Number(p.upnl || 0); cMap[k].n += 1;
+      }
+    }
+    renderBars("bx-coins-bars", Object.values(cMap).sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl)).slice(0, 8));
+    renderTradeQuality("bx-qual-wrap", "bx-qual-tag", closed.map(t => ({ pnl: Number(t.pnl || 0), side: t.side, ts: Number(t.ts || 0) })));
+    renderBingxEqChart();
+  }
+
   function polyAssetOf(title) {
     const t = String(title || "").toUpperCase();
     if (t.includes("BITCOIN") || t.includes("BTC")) return "BTC";
@@ -1908,6 +2175,13 @@
       const all = [...pos, ...ord];
       return all.length ? all : ["BTCUSDT"];
     }
+    if (acct === "bingx") {
+      const pos = (STATE.bingx?.positions || []).map(p => p.symbol);
+      const pSet = new Set(pos);
+      const ord = [...new Set((STATE.bingx?.open_orders || []).map(o => o.symbol))].filter(s => !pSet.has(s));
+      const all = [...pos, ...ord];
+      return all.length ? all : ["BTC-USDT"];
+    }
     const pos = STATE.positions.map(p => p.coin);
     const pSet = new Set(pos);
     const ord = [...new Set(STATE.orders.map(o => o.coin))].filter(s => !pSet.has(s));
@@ -1921,28 +2195,32 @@
     if (!curSymByAcct[acct] || !syms.includes(curSymByAcct[acct])) curSymByAcct[acct] = syms[0];
     const sym = curSymByAcct[acct];
 
-    document.getElementById("wl-acct-lbl").textContent = acct === "hyro" ? "BYBIT" : "HYPERLIQUID";
+    const isBx = acct === "bingx";
+    document.getElementById("wl-acct-lbl").textContent = isBx ? "BINGX" : (acct === "hyro" ? "BYBIT" : "HYPERLIQUID");
     const wl = document.getElementById("wl-list");
-    if (acct === "hyro") {
-      const pMap = Object.fromEntries((STATE.hyro?.positions || []).map(p => [p.symbol, p]));
+    if (acct === "hyro" || isBx) {
+      const src = isBx ? STATE.bingx : STATE.hyro;
+      const dispSym = (s) => isBx ? String(s || "").replace("-USDT", "") : String(s || "").replace("USDT", "");
+      const fmtP = isBx ? fmtPxAlt : fmtPx;
+      const pMap = Object.fromEntries((src?.positions || []).map(p => [p.symbol, p]));
       wl.innerHTML = syms.map(s => {
         const p = pMap[s];
-        const ordCnt = (STATE.hyro?.open_orders || []).filter(o => o.symbol === s).length;
-        return `<div class="wl-item ${s === sym ? "active" : ""}" onclick="openChartFor('hyro','${s}')">
-          <span><b>${s.replace("USDT", "")}</b> ${p ? `<span class="badge ${p.side === "LONG" ? "b-long" : "b-short"}">${p.side[0]}</span>` : ""}</span>
+        const ordCnt = (src?.open_orders || []).filter(o => o.symbol === s).length;
+        return `<div class="wl-item ${s === sym ? "active" : ""}" onclick="openChartFor('${acct}','${s}')">
+          <span><b>${dispSym(s)}</b> ${p ? `<span class="badge ${p.side === "LONG" ? "b-long" : "b-short"}">${p.side[0]}</span>` : ""}</span>
           <span class="${p ? cls(p.upnl) : "muted"}">${p ? fmtUsd(p.upnl, true) : `${ordCnt} ord`}</span>
         </div>`;
       }).join("");
       const hp = pMap[sym];
       document.getElementById("ch-pos-box").innerHTML = hp
-        ? `<span class="badge ${hp.side === "LONG" ? "b-long" : "b-short"}">${hp.side}</span> <b>${hp.size}</b> (${fmtUsd(hp.notional || 0)})<br>Entry <b class="amb">${fmtPx(hp.entry_px)}</b> · SL <b class="neg">${hp.sl_px > 0 ? fmtPx(hp.sl_px) : "—"}</b> · uPnL <b class="${cls(hp.upnl)}">${fmtUsd(hp.upnl, true)}</b>`
+        ? `<span class="badge ${hp.side === "LONG" ? "b-long" : "b-short"}">${hp.side}</span> <b>${hp.size}</b> (${fmtUsd(hp.notional || 0)})<br>Entry <b class="amb">${fmtP(hp.entry_px)}</b> · SL <b class="neg">${hp.sl_px > 0 ? fmtP(hp.sl_px) : "—"}</b> · uPnL <b class="${cls(hp.upnl)}">${fmtUsd(hp.upnl, true)}</b>`
         : "Sin posición abierta en este activo.";
-      const ords = (STATE.hyro?.open_orders || []).filter(o => ordScope === "all" || o.symbol === sym);
+      const ords = (src?.open_orders || []).filter(o => ordScope === "all" || o.symbol === sym);
       document.getElementById("ch-ord-body").innerHTML = ords.length ? ords.map(o => `
-        <tr class="click-row" onclick="openChartFor('hyro','${o.symbol}')">
-          <td>${ordScope === "all" ? `<b>${o.symbol.replace("USDT", "")}</b> ` : ""}<span class="badge">${o.type}</span></td>
+        <tr class="click-row" onclick="openChartFor('${acct}','${o.symbol}')">
+          <td>${ordScope === "all" ? `<b>${dispSym(o.symbol)}</b> ` : ""}<span class="badge">${o.type}</span></td>
           <td>${o.side}</td>
-          <td class="num-r"><b>${fmtPx(o.price)}</b></td>
+          <td class="num-r"><b>${fmtP(o.price)}</b></td>
           <td class="num-r">${fmtUsd(o.notional || o.price * o.qty)}</td>
         </tr>`).join("") : `<tr><td colspan="4" class="muted">Sin órdenes activas</td></tr>`;
     } else {
@@ -1975,7 +2253,8 @@
   function updateHud(b) {
     if (!b) return;
     const ch = b.open > 0 ? ((b.close / b.open - 1) * 100) : 0;
-    document.getElementById("ch-hud").innerHTML = `<span>O <b>${fmtPx(b.open)}</b></span><span>H <b>${fmtPx(b.high)}</b></span><span>L <b>${fmtPx(b.low)}</b></span><span>C <b class="${cls(ch)}">${fmtPx(b.close)}</b></span>`;
+    const fp = activeAccount === "bingx" ? fmtPxAlt : fmtPx;
+    document.getElementById("ch-hud").innerHTML = `<span>O <b>${fp(b.open)}</b></span><span>H <b>${fp(b.high)}</b></span><span>L <b>${fp(b.low)}</b></span><span>C <b class="${cls(ch)}">${fp(b.close)}</b></span>`;
   }
 
   async function loadChart() {
@@ -1987,7 +2266,7 @@
 
     renderChartSide();
     const det = detectMode(acct, sym);
-    document.getElementById("ch-sym").textContent = acct === "hyro" ? `BYBIT · ${sym.replace("USDT", "")}` : sym;
+    document.getElementById("ch-sym").textContent = acct === "hyro" ? `BYBIT · ${sym.replace("USDT", "")}` : (acct === "bingx" ? `BINGX · ${sym.replace("-USDT", "")}` : sym);
     document.getElementById("ch-strat-tag").textContent = det.lbl;
 
     const el = document.getElementById("candle-box");
@@ -2012,10 +2291,14 @@
 
     try {
       let bars = [];
-      if (acct === "hyro") {
-        if (!CFG?.hyroUrl) throw new Error("Puente Hyro no configurado");
-        const r = await fetch(`${CFG.hyroUrl.replace(/\/$/, "")}/api/hyro/candles?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(curTf)}&limit=240`, {
-          headers: CFG.hyroTok ? { Authorization: `Bearer ${CFG.hyroTok}` } : {},
+      if (acct === "hyro" || acct === "bingx") {
+        const isBx = acct === "bingx";
+        const base = (isBx ? (CFG?.bingxUrl || CFG?.hyroUrl) : CFG?.hyroUrl) || "";
+        const tok = (isBx ? (CFG?.bingxTok || CFG?.hyroTok) : CFG?.hyroTok) || "";
+        if (!base) throw new Error(isBx ? "Puente BingX no configurado" : "Puente Hyro no configurado");
+        const path = isBx ? "/api/bingx/candles" : "/api/hyro/candles";
+        const r = await fetch(`${base.replace(/\/$/, "")}${path}?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(curTf)}&limit=240`, {
+          headers: tok ? { Authorization: `Bearer ${tok}` } : {},
         });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const j = await r.json();
@@ -2038,11 +2321,11 @@
         const lastPx = bars.at(-1).close;
         const firstC = bars[Math.max(0, bars.length - 25)].close;
         const chg = firstC > 0 ? ((lastPx / firstC - 1) * 100) : 0;
-        const prec = lastPx >= 100 ? 2 : (lastPx >= 1 ? 4 : 6);
+        const prec = lastPx >= 100 ? 2 : (lastPx >= 1 ? 4 : (lastPx >= 0.01 ? 6 : 8));
         cSeries.applyOptions({ priceFormat: { type: "price", precision: prec, minMove: Math.pow(10, -prec) } });
         cSeries.setData(bars);
         vSeries.setData(bars.map(b => ({ time: b.time, value: b.vol, color: b.close >= b.open ? "rgba(16,217,130,0.22)" : "rgba(240,68,82,0.22)" })));
-        document.getElementById("ch-px").textContent = fmtPx(lastPx);
+        document.getElementById("ch-px").textContent = acct === "bingx" ? fmtPxAlt(lastPx) : fmtPx(lastPx);
         const chEl = document.getElementById("ch-chg");
         chEl.textContent = `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%`;
         chEl.className = `mono ${cls(chg)}`;
@@ -2056,12 +2339,13 @@
 
         const minLo = Math.min(...bars.map(b => b.low)), maxHi = Math.max(...bars.map(b => b.high));
         const inRng = (px) => px > 0 && px >= minLo * 0.65 && px <= maxHi * 1.35;
-        if (acct === "hyro") {
-          const hp = (STATE.hyro?.positions || []).find(p => p.symbol === sym);
+        if (acct === "hyro" || acct === "bingx") {
+          const src = acct === "hyro" ? STATE.hyro : STATE.bingx;
+          const hp = (src?.positions || []).find(p => p.symbol === sym);
           if (hp?.entry_px > 0) priceLines.push(cSeries.createPriceLine({ price: hp.entry_px, color: "#F5A623", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: hp.side === "LONG" ? "EN·L" : "EN·S" }));
           if (hp?.sl_px > 0 && inRng(hp.sl_px)) priceLines.push(cSeries.createPriceLine({ price: hp.sl_px, color: "#F04452", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "SL" }));
           if (hp?.tp_px > 0 && inRng(hp.tp_px)) priceLines.push(cSeries.createPriceLine({ price: hp.tp_px, color: "#10D982", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "TP" }));
-          for (const o of (STATE.hyro?.open_orders || []).filter(x => x.symbol === sym)) {
+          for (const o of (src?.open_orders || []).filter(x => x.symbol === sym)) {
             if (!inRng(o.price)) continue;
             priceLines.push(cSeries.createPriceLine({ price: o.price, color: "rgba(56,189,248,0.75)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `${o.side[0]} $${Math.round(o.notional || o.price * o.qty)}` }));
           }
@@ -2094,16 +2378,18 @@
   function silentTickUpdate() {
     if (!cSeries || !lastBars.length) return;
     const sym = curSymByAcct[activeAccount];
-    const mid = activeAccount === "hyro"
-      ? parseFloat((STATE.hyro?.positions || []).find(p => p.symbol === sym)?.mark_px || 0)
-      : parseFloat(STATE.mids[sym] || 0);
+    const mid = activeAccount === "bingx"
+      ? parseFloat((STATE.bingx?.positions || []).find(p => p.symbol === sym)?.mark_px || 0)
+      : (activeAccount === "hyro"
+        ? parseFloat((STATE.hyro?.positions || []).find(p => p.symbol === sym)?.mark_px || 0)
+        : parseFloat(STATE.mids[sym] || 0));
     if (mid > 0) {
       const lb = { ...lastBars.at(-1), close: mid };
       if (mid > lb.high) lb.high = mid;
       if (mid < lb.low) lb.low = mid;
       lastBars[lastBars.length - 1] = lb;
       try { cSeries.update(lb); } catch (_) {}
-      document.getElementById("ch-px").textContent = fmtPx(mid);
+      document.getElementById("ch-px").textContent = activeAccount === "bingx" ? fmtPxAlt(mid) : fmtPx(mid);
       updateHud(lb);
     }
     renderChartSide();
@@ -2297,8 +2583,6 @@
     const hlMeta = [
       { key: "hl1", name: "HL #1 · V2 + Wick 15m", color: "#F59E0B", addr: CFG?.hlAddr },
       { key: "hl2", name: "HL #2 · FeeMom DN", color: "#10D982", addr: CFG?.hl2Addr },
-      { key: "hl3", name: "HL #3 · DexVol DN", color: "#38BDF8", addr: CFG?.hl3Addr },
-      { key: "hl4", name: "HL #4 · BASE_R4_45", color: "#22D3EE", addr: CFG?.hl4Addr },
     ];
 
     const rows = [];
@@ -2329,6 +2613,30 @@
       });
     }
 
+    // BingX (dinero real; puente de solo lectura, reusa URL/token del puente Bybit si no hay override)
+    const bxConfigured = !!(CFG?.bingxUrl || CFG?.hyroUrl);
+    const bxSnap = STATE.bingx && STATE.bingx.ok !== false ? STATE.bingx : null;
+    const bxOk = bxConfigured && !!bxSnap;
+    const bxClosed = bxSnap?.closed_trades || [];
+    const bxPos = bxSnap?.positions || [];
+    const bxEq = bxOk ? Number(bxSnap.equity || 0) : 0;
+    if (bxOk) {
+      for (const t of bxClosed) {
+        const p = Number(t.pnl || 0);
+        if (Math.abs(p) > 1e-9) allEvents.push({ ts: Number(t.ts || 0), pnl: p });
+      }
+    }
+    rows.push({
+      id: "bingx", name: "BingX · FR6 + Spot Fade + Delisting", color: "#38BDF8", configured: bxOk,
+      eq: bxEq, upnl: Number(bxSnap?.unrealized_pnl || 0), openCnt: bxPos.length,
+      p1: sumSince(bxClosed, t => Number(t.ts || 0), t => Number(t.pnl || 0), d1),
+      p7: sumSince(bxClosed, t => Number(t.ts || 0), t => Number(t.pnl || 0), d7),
+      p30: sumSince(bxClosed, t => Number(t.ts || 0), t => Number(t.pnl || 0), d30),
+      pall: sumSince(bxClosed, t => Number(t.ts || 0), t => Number(t.pnl || 0), 0),
+      onClick: bxOk ? "setAccount('bingx'); setTab('overview');" : "openConfigModal()",
+      hint: "Configura el puente de solo lectura en <b>Config</b>.",
+    });
+
     // Polymarket (dinero real; Bybit Hyro excluido por ser cuenta demo/eval)
     const pmConfigured = !!(CFG?.polyAddr && CFG.polyAddr.startsWith("0x"));
     const pmClosed = STATE.poly.closed || [];
@@ -2358,7 +2666,7 @@
 
     document.getElementById("gl-eq").textContent = fmtUsd(tot.eq);
     const subEq = document.getElementById("gl-eq-sub");
-    if (subEq) subEq.textContent = `HL ${fmtUsd(hlEqTotal)} · Poly ${fmtUsd(pmEq)}`;
+    if (subEq) subEq.textContent = `HL ${fmtUsd(hlEqTotal)} · BingX ${fmtUsd(bxEq)} · Poly ${fmtUsd(pmEq)}`;
 
     for (const [id, pid, val] of [
       ["gl-day", "gl-day-pct", tot.p1],
@@ -2378,7 +2686,7 @@
     const barEl = document.getElementById("gl-alloc-bar");
     const legEl = document.getElementById("gl-alloc-legend");
     const totAlloc = document.getElementById("gl-alloc-tot");
-    if (totAlloc) totAlloc.textContent = `${rows.filter(r => r.configured).length}/5 cuentas activas`;
+    if (totAlloc) totAlloc.textContent = `${rows.filter(r => r.configured).length}/4 cuentas activas`;
     if (barEl && legEl) {
       barEl.innerHTML = rows.filter(r => r.eq > 0).map(r => {
         const w = tot.eq > 0 ? (r.eq / tot.eq * 100) : 0;
@@ -2389,7 +2697,7 @@
         return `<span style="display:inline-flex; align-items:center; gap:5px;">
           <span style="width:8px; height:8px; border-radius:2px; background:${r.color}; display:inline-block;"></span>
           <span class="muted">${r.name.split("·")[0].trim()}</span>
-          <b>${r.configured ? `${fmtUsd(r.eq)} (${w}%)` : "Sin wallet"}</b>
+          <b>${r.configured ? `${fmtUsd(r.eq)} (${w}%)` : (r.id === "poly" ? "Sin wallet" : "Sin configurar")}</b>
         </span>`;
       }).join("");
     }
@@ -2405,8 +2713,8 @@
               <span style="font-weight:700; font-size:12.5px; color:${r.color};">${r.name}</span>
               <span class="mono muted" style="font-size:10px;">Sin configurar</span>
             </div>
-            <div class="muted" style="font-size:11.5px;">Pega la dirección pública en <b>Config</b> para incluir esta cuenta en el resumen global.</div>
-            <span class="mono" style="font-size:11px; color:var(--amber);">Configurar wallet →</span>
+            <div class="muted" style="font-size:11.5px;">${r.hint || "Pega la dirección pública en <b>Config</b> para incluir esta cuenta en el resumen global."}</div>
+            <span class="mono" style="font-size:11px; color:var(--amber);">${r.hint ? "Abrir Config →" : "Configurar wallet →"}</span>
           </div>`;
         }
         return `<div onclick="${r.onClick}" style="cursor:pointer; background:rgba(255,255,255,0.025); border:1px solid var(--border); border-top:2px solid ${r.color}; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">
@@ -2460,8 +2768,9 @@
     "V2 4H": "#10D982",
     "Wick 15m": "#38BDF8",
     FeeMom: "#A855F7",
-    DexVol: "#F472B6",
-    "BASE_R4_45": "#22D3EE",
+    "FR6 30M": "#F7931A",
+    "Spot Fade": "#22D3EE",
+    "Delisting Short": "#FB7185",
     Polymarket: "#818CF8",
   };
   const EQ_HUES = ["#10D982", "#38BDF8", "#A855F7", "#F472B6", "#F5A623", "#22D3EE", "#FB7185", "#A78BFA"];
@@ -2641,6 +2950,8 @@
     const q = histQuery.trim().toLowerCase();
     const stBar = document.getElementById("hi-strat-pills");
     if (stBar) stBar.style.display = (activeAccount === "hyro" || activeAccount === "hl") ? "inline-flex" : "none";
+    const bxStBar = document.getElementById("hi-bxstr-pills");
+    if (bxStBar) bxStBar.style.display = activeAccount === "bingx" ? "inline-flex" : "none";
     const plWallets = document.getElementById("pl-wallet-pills");
     if (plWallets) plWallets.style.display = activeAccount === "hl" ? "inline-flex" : "none";
     const perBar = document.getElementById("hi-per-pills");
@@ -2660,7 +2971,7 @@
         : activeAccount.toUpperCase();
     }
 
-    const hlTag = activeHlWallet === "hl2" ? "FeeMom" : (activeHlWallet === "hl3" ? "DexVol" : (activeHlWallet === "hl4" ? "BASE_R4_45" : null));
+    const hlTag = activeHlWallet === "hl2" ? "FeeMom" : null;
     const rows = activeAccount === "poly"
       ? (STATE.poly.closed || []).map(p => ({
           ts: toMs(p.last_event_at),
@@ -2678,7 +2989,15 @@
             strat: t.strategy || "V2 4H", fee: 0,
             col4: t.strategy || "V2 4H", col5: `${fmtPx(t.entry_px)} -> ${fmtPx(t.exit_px)}`, pnl: t.pnl || 0,
           }))
-        : groupClosedTrades(STATE.fills).map(g => {
+        : activeAccount === "bingx"
+          ? (STATE.bingx?.closed_trades || []).map(t => ({
+              ts: t.ts, sym: String(t.symbol || "").replace("-USDT", ""), side: t.side,
+              strat: t.strategy || "FR6 30M", fee: 0,
+              col4: t.strategy || "FR6 30M",
+              col5: `${fmtPxAlt(t.entry_px)} -> ${fmtPxAlt(t.exit_px)}`,
+              pnl: Number(t.pnl || 0),
+            }))
+          : groupClosedTrades(STATE.fills).map(g => {
             const st = hlTag || g.strat;
             return {
               ts: g.time, sym: g.coin, side: g.side, strat: st, fee: g.fee || 0,
@@ -2762,7 +3081,7 @@
 
     document.getElementById("hi-thead").innerHTML = activeAccount === "poly"
       ? `<tr><th>Fecha</th><th>Mercado</th><th>Lado</th><th class="num-r">Entry -> Exit</th><th class="num-r">Ret %</th><th class="num-r">PnL Neto</th></tr>`
-      : activeAccount === "hyro"
+      : (activeAccount === "hyro" || activeAccount === "bingx")
         ? `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th>Estrategia</th><th class="num-r">Entry -> Exit</th><th class="num-r">PnL Neto</th></tr>`
         : `<tr><th>Fecha</th><th>Activo</th><th>Lado</th><th>Estrategia · Hold</th><th class="num-r">Salida (Nocional)</th><th class="num-r">PnL Neto</th></tr>`;
 
@@ -2783,6 +3102,7 @@
   function renderAll(isPoll = false) {
     renderHlOverview();
     renderHyroOverview();
+    renderBingxOverview();
     renderPolyOverview();
     renderPolyCharts();
     renderHistory();
@@ -2798,10 +3118,15 @@
     activeAccount = acct;
     document.getElementById("btn-acct-hl").classList.toggle("active", acct === "hl");
     document.getElementById("btn-acct-hyro").classList.toggle("active", acct === "hyro");
+    document.getElementById("btn-acct-bingx").classList.toggle("active", acct === "bingx");
     document.getElementById("btn-acct-poly").classList.toggle("active", acct === "poly");
     document.getElementById("ov-hl").style.display = acct === "hl" ? "block" : "none";
     document.getElementById("ov-hyro").style.display = acct === "hyro" ? "block" : "none";
+    document.getElementById("ov-bingx").style.display = acct === "bingx" ? "block" : "none";
     document.getElementById("ov-poly").style.display = acct === "poly" ? "block" : "none";
+    histStratFilter = "all";
+    document.querySelectorAll("#hi-strat-pills .pill").forEach(x => x.classList.toggle("active", x.dataset.st === "all"));
+    document.querySelectorAll("#hi-bxstr-pills .pill").forEach(x => x.classList.toggle("active", x.dataset.bxs === "all"));
     const pmPanel = document.getElementById("poly-charts-panel");
     const hlPanel = document.getElementById("hl-charts-panel");
     if (pmPanel) pmPanel.style.display = acct === "poly" ? "block" : "none";
@@ -2809,6 +3134,7 @@
     const cml = document.getElementById("chart-main-layout");
     if (cml) cml.style.display = acct === "poly" ? "none" : "grid";
     if (activeTab === "overview" && acct === "hl") setTimeout(renderHlEqChart, 40);
+    if (activeTab === "overview" && acct === "bingx") setTimeout(() => { renderBingxOverview(); renderBingxEqChart(); }, 40);
     if (activeTab === "overview" && acct === "poly") setTimeout(renderPolyOverview, 40);
     if (activeTab === "charts" && acct === "poly") renderPolyCharts();
     if (activeTab === "charts" && acct !== "poly") {
@@ -2834,6 +3160,7 @@
     const cml = document.getElementById("chart-main-layout");
     if (cml) cml.style.display = activeAccount === "poly" ? "none" : "grid";
     if (tab === "overview" && activeAccount === "hl") setTimeout(renderHlEqChart, 40);
+    if (tab === "overview" && activeAccount === "bingx") setTimeout(() => { renderBingxOverview(); renderBingxEqChart(); }, 40);
     if (tab === "overview" && activeAccount === "poly") setTimeout(renderPolyOverview, 40);
     if (tab === "charts" && activeAccount === "poly") renderPolyCharts();
     if (tab === "charts" && activeAccount !== "poly") setTimeout(loadChart, 40);
@@ -2863,10 +3190,10 @@
   window.openConfigModal = () => {
     document.getElementById("cfg-hl").value = CFG?.hlAddr || "";
     document.getElementById("cfg-hl2").value = CFG?.hl2Addr || "";
-    document.getElementById("cfg-hl3").value = CFG?.hl3Addr || "";
-    document.getElementById("cfg-hl4").value = CFG?.hl4Addr || "";
     document.getElementById("cfg-hyro-url").value = CFG?.hyroUrl || "";
     document.getElementById("cfg-hyro-tok").value = CFG?.hyroTok || "";
+    document.getElementById("cfg-bingx-url").value = CFG?.bingxUrl || "";
+    document.getElementById("cfg-bingx-tok").value = CFG?.bingxTok || "";
     document.getElementById("cfg-poly").value = CFG?.polyAddr || "";
     document.getElementById("export-blob").value = localStorage.getItem(STORAGE_KEY) || "";
     document.getElementById("cfg-msg").textContent = "";
@@ -2945,6 +3272,10 @@
     document.querySelectorAll("#hy-brk-pills .pill").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); hyBrkMode = b.dataset.hybrk; renderHyroOverview();
   }));
+  document.querySelectorAll("#bx-brk-pills .pill").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#bx-brk-pills .pill").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); bxBrkMode = b.dataset.bxbrk; renderBingxOverview();
+  }));
   document.querySelectorAll("#ch-tf-bar [data-tf]").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#ch-tf-bar [data-tf]").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); curTf = b.dataset.tf; loadChart();
@@ -2965,6 +3296,10 @@
   document.querySelectorAll("#hi-strat-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hi-strat-pills .pill").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); histStratFilter = b.dataset.st; renderHistory();
+  }));
+  document.querySelectorAll("#hi-bxstr-pills .pill").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#hi-bxstr-pills .pill").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); histStratFilter = b.dataset.bxs; renderHistory();
   }));
   document.querySelectorAll("#hi-res-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hi-res-pills .pill").forEach(x => x.classList.remove("active"));
@@ -3116,10 +3451,10 @@
     const cfg = {
       hlAddr: document.getElementById("cfg-hl").value.trim(),
       hl2Addr: document.getElementById("cfg-hl2").value.trim(),
-      hl3Addr: document.getElementById("cfg-hl3").value.trim(),
-      hl4Addr: document.getElementById("cfg-hl4").value.trim(),
       hyroUrl: document.getElementById("cfg-hyro-url").value.trim(),
       hyroTok: document.getElementById("cfg-hyro-tok").value.trim(),
+      bingxUrl: document.getElementById("cfg-bingx-url").value.trim(),
+      bingxTok: document.getElementById("cfg-bingx-tok").value.trim(),
       polyAddr: document.getElementById("cfg-poly").value.trim(),
     };
     const blob = await encryptObj(cfg, SESSION_PASS);
