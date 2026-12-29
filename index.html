@@ -105,6 +105,20 @@
     }
     .b-long { background: var(--green-bg); color: var(--green); }
     .b-short { background: var(--red-bg); color: var(--red); }
+    .b-motor { display:inline-block; padding:1px 6px; border-radius:4px; font-size:9px; font-weight:700; letter-spacing:.03em; font-family:var(--font-mono); white-space:nowrap; }
+    .bm-fr6 { background: rgba(59,130,246,.16); color: #60a5fa; border: 1px solid rgba(59,130,246,.32); }
+    .bm-fr6-excl { background: rgba(14,165,233,.16); color: #38bdf8; border: 1px solid rgba(14,165,233,.32); }
+    .bm-upbit { background: rgba(245,158,11,.16); color: #fbbf24; border: 1px solid rgba(245,158,11,.35); }
+    .bm-bithumb { background: rgba(249,115,22,.16); color: #fb923c; border: 1px solid rgba(249,115,22,.35); }
+    .bm-binance { background: rgba(234,179,8,.16); color: #facc15; border: 1px solid rgba(234,179,8,.35); }
+    .bm-coinbase { background: rgba(99,102,241,.16); color: #818cf8; border: 1px solid rgba(99,102,241,.35); }
+    .bm-delist { background: rgba(239,68,68,.16); color: #f87171; border: 1px solid rgba(239,68,68,.35); }
+    .bm-h6 { background: rgba(168,85,247,.16); color: #c084fc; border: 1px solid rgba(168,85,247,.35); }
+    .bm-h57 { background: rgba(20,184,166,.16); color: #2dd4bf; border: 1px solid rgba(20,184,166,.35); }
+    .bm-h85 { background: rgba(236,72,153,.16); color: #f472b6; border: 1px solid rgba(236,72,153,.35); }
+    .bx-motor-strip { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+    .bx-motor-chip { background: var(--panel-2); border: 1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:11px; display:flex; flex-direction:column; gap:2px; min-width:128px; cursor:pointer; }
+    .bx-motor-chip.active { border-color: var(--accent); }
 
     /* ===== APP SHELL (ZERO SIDEBAR) ===== */
     #app { display: none; min-height: 100vh; flex-direction: column; }
@@ -547,6 +561,8 @@
           </div>
 
           <div id="hyro-body">
+            <div id="bx-motor-summary" class="bx-motor-strip" style="display:none;"></div>
+
             <div class="kpi-grid">
               <div class="card"><div class="card-title">Equity Bybit ($10k)</div><div class="kpi-num" id="hy-k-eq">$—</div><div class="kpi-sub" id="hy-k-bal">—</div></div>
               <div class="card"><div class="card-title">PnL Hoy</div><div class="kpi-num" id="hy-k-day">$—</div><div class="kpi-sub" id="hy-k-day-cush">Colchón hoy: —</div></div>
@@ -633,6 +649,8 @@
           </div>
 
           <div id="bingx-body">
+            <div id="bx-motor-summary" class="bx-motor-strip" style="display:none;"></div>
+
             <div class="kpi-grid">
               <div class="card"><div class="card-title">Equity BingX</div><div class="kpi-num" id="bx-k-eq">$—</div><div class="kpi-sub" id="bx-k-bal">Wallet — · uPnL —</div></div>
               <div class="card"><div class="card-title">PnL Diario</div><div class="kpi-num" id="bx-k-day">$—</div><div class="kpi-sub" id="bx-k-day-cush">Colchón hoy: —</div></div>
@@ -727,6 +745,8 @@
           </div>
 
           <div id="poly-body">
+            <div id="bx-motor-summary" class="bx-motor-strip" style="display:none;"></div>
+
             <div class="kpi-grid">
               <div class="card"><div class="card-title">Equity Polymarket</div><div class="kpi-num" id="pm-k-eq">$—</div><div class="kpi-sub" id="pm-k-break">Cash — · Abierto —</div></div>
               <div class="card"><div class="card-title">Flotante Live</div><div class="kpi-num" id="pm-k-upnl">$—</div><div class="kpi-sub" id="pm-k-open-cnt">0 contratos</div></div>
@@ -990,9 +1010,16 @@
               </div>
               <div class="pills" id="hi-bxstr-pills" style="display:none;">
                 <button class="pill active" data-bxs="all">Todas</button>
-                <button class="pill" data-bxs="FR6 30M">FR6 30M</button>
-                <button class="pill" data-bxs="Spot Fade">Spot Fade</button>
-                <button class="pill" data-bxs="Delisting Short">Delisting Short</button>
+                <button class="pill" data-bxs="FR6">FR6</button>
+                <button class="pill" data-bxs="FR6 EXCL">FR6 EXCL</button>
+                <button class="pill" data-bxs="UPBIT FADE">UPBIT FADE</button>
+                <button class="pill" data-bxs="BITHUMB FADE">BITHUMB FADE</button>
+                <button class="pill" data-bxs="BINANCE FADE">BINANCE FADE</button>
+                <button class="pill" data-bxs="COINBASE FADE">COINBASE FADE</button>
+                <button class="pill" data-bxs="DELISTING">DELISTING</button>
+                <button class="pill" data-bxs="H6 LAUNCHPOOL">H6 LAUNCHPOOL</button>
+                <button class="pill" data-bxs="H57 IGNITION">H57 IGNITION</button>
+                <button class="pill" data-bxs="H85 T2E">H85 T2E</button>
               </div>
               <div class="pills" id="hi-res-pills">
                 <button class="pill active" data-res="all">Todos</button>
@@ -1866,6 +1893,32 @@
     }
   }
 
+  function bxMotorClass(motor, label) {
+    const k = String(motor || label || "FR6").toUpperCase();
+    if (k.includes("FR6_EXCL") || k.includes("FR6 EXCL")) return "bm-fr6-excl";
+    if (k.includes("UPBIT")) return "bm-upbit";
+    if (k.includes("BITHUMB")) return "bm-bithumb";
+    if (k.includes("BINANCE")) return "bm-binance";
+    if (k.includes("COINBASE")) return "bm-coinbase";
+    if (k.includes("DELIST")) return "bm-delist";
+    if (k.includes("H6")) return "bm-h6";
+    if (k.includes("H57")) return "bm-h57";
+    if (k.includes("H85")) return "bm-h85";
+    return "bm-fr6";
+  }
+
+  function bxMotorBadge(motor, label) {
+    const lbl = String(label || motor || "FR6");
+    return `<span class="b-motor ${bxMotorClass(motor, lbl)}">${lbl}</span>`;
+  }
+
+  function bxFilterByMotor(motorLabel) {
+    hiBxStratFilter = (hiBxStratFilter === motorLabel) ? "all" : motorLabel;
+    document.querySelectorAll("#hi-bxstr-pills .pill").forEach(x => x.classList.toggle("active", x.dataset.bxs === hiBxStratFilter));
+    renderBingxOverview();
+    renderHistory();
+  }
+
   function renderBingxOverview() {
     const h = STATE.bingx;
     if (!h || h.ok === false) {
@@ -1928,15 +1981,66 @@
     eEl.textContent = `${fmtUsd(st.expectancy || 0, true)}/tr`; eEl.className = cls(st.expectancy || 0);
 
     document.getElementById("bx-ord-tag").textContent = `${orders.length} órdenes`;
-    document.getElementById("bx-pos-body").innerHTML = positions.length ? positions.map(p => `
+    const mSumEl = document.getElementById("bx-motor-summary");
+    if (mSumEl) {
+      const mMap = {};
+      for (const t of closed) {
+        const lbl = t.motor_label || t.strategy || "FR6";
+        if (!mMap[lbl]) mMap[lbl] = { motor: t.motor || lbl, label: lbl, n: 0, w: 0, pnl: 0, open: 0 };
+        mMap[lbl].n += 1;
+        if (Number(t.pnl || 0) > 0) mMap[lbl].w += 1;
+        mMap[lbl].pnl += Number(t.pnl || 0);
+      }
+      for (const p of positions) {
+        const lbl = p.motor_label || p.strategy || "FR6";
+        if (!mMap[lbl]) mMap[lbl] = { motor: p.motor || lbl, label: lbl, n: 0, w: 0, pnl: 0, open: 0 };
+        mMap[lbl].open += 1;
+      }
+      const mList = Object.values(mMap).sort((a, b) => (b.open - a.open) || (b.n - a.n));
+      if (mList.length) {
+        mSumEl.style.display = "flex";
+        mSumEl.innerHTML = mList.map(m => {
+          const wr = m.n > 0 ? (m.w / m.n * 100.0).toFixed(1) + "%" : "—";
+          const pct = eq > 0 ? (m.pnl / eq * 100.0) : 0;
+          const act = hiBxStratFilter === m.label ? " active" : "";
+          return `<div class="bx-motor-chip${act}" onclick="bxFilterByMotor('${m.label}')">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              ${bxMotorBadge(m.motor, m.label)}
+              <span class="mono muted" style="font-size:10px;">${m.open ? m.open + " ab." : ""} ${m.n} tr</span>
+            </div>
+            <div class="mono" style="font-size:11px;">
+              <span class="${cls(m.pnl)}"><b>${fmtUsd(m.pnl, true)}</b> (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)</span>
+              <span class="muted"> · WR ${wr}</span>
+            </div>
+          </div>`;
+        }).join("");
+      } else {
+        mSumEl.style.display = "none";
+      }
+    }
+
+    const posFiltered = (hiBxStratFilter && hiBxStratFilter !== "all")
+      ? positions.filter(p => (p.motor_label || p.strategy || "FR6") === hiBxStratFilter)
+      : positions;
+
+    document.getElementById("bx-pos-body").innerHTML = posFiltered.length ? posFiltered.map(p => {
+      const mLbl = p.motor_label || p.strategy || "FR6";
+      const holdTxt = p.hold_label ? ` · ${p.hold_label}` : "";
+      const exitShort = p.exit_at_utc ? ` · cierre ${p.exit_at_utc.replace(" UTC", "Z")}` : "";
+      const isMultiDay = p.hold_label && (p.hold_label.endsWith("d") || (p.hold_label.endsWith("h") && parseFloat(p.hold_label) >= 12));
+      return `
       <tr class="click-row" onclick="openChartFor('bingx','${p.symbol}')">
-        <td><b>${String(p.symbol || "").replace("-USDT", "")}</b><div class="mono muted" style="font-size:10px;">${p.strategy || ""}</div></td>
+        <td>
+          <b>${String(p.symbol || "").replace("-USDT", "")}</b>
+          <div style="margin-top:2px;">${bxMotorBadge(p.motor, mLbl)}<span class="mono muted" style="font-size:9.5px;">${holdTxt}${isMultiDay ? exitShort : ""}</span></div>
+        </td>
         <td><span class="badge ${p.side === "LONG" ? "b-long" : "b-short"}">${p.side}</span></td>
         <td class="num-r">${fmtPxAlt(p.entry_px)}</td>
         <td class="num-r">${Number(p.sl_px || 0) > 0 ? fmtPxAlt(p.sl_px) : '<span class="neg">SIN SL</span>'}</td>
         <td class="num-r">${fmtUsd(p.risk_usd || 0)}</td>
         <td class="num-r ${cls(p.upnl)}"><b>${fmtUsd(p.upnl, true)}</b></td>
-      </tr>`).join("") : `<tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr>`;
+      </tr>`;
+    }).join("") : `<tr><td colspan="6" class="muted">Sin posiciones abiertas</td></tr>`;
 
     renderCal("bx-cal", "bx-cal-wl", closed, "ts", "pnl");
 
@@ -3092,7 +3196,7 @@
         <td class="mono muted">${dt}</td>
         <td><b>${r.sym}</b></td>
         <td><span class="badge ${isLong ? "b-long" : "b-short"}">${r.side}</span></td>
-        <td class="mono sub">${r.col4}</td>
+        <td class="mono sub">${activeAccount === "bingx" ? bxMotorBadge(r.motor, r.col4) : r.col4}</td>
         <td class="num-r">${r.col5}</td>
         <td class="num-r ${cls(r.pnl)}"><b>${fmtUsd(r.pnl, true)}</b></td>
       </tr>`;
