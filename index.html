@@ -561,8 +561,6 @@
           </div>
 
           <div id="hyro-body">
-            <div id="bx-motor-summary" class="bx-motor-strip" style="display:none;"></div>
-
             <div class="kpi-grid">
               <div class="card"><div class="card-title">Equity Bybit ($10k)</div><div class="kpi-num" id="hy-k-eq">$—</div><div class="kpi-sub" id="hy-k-bal">—</div></div>
               <div class="card"><div class="card-title">PnL Hoy</div><div class="kpi-num" id="hy-k-day">$—</div><div class="kpi-sub" id="hy-k-day-cush">Colchón hoy: —</div></div>
@@ -745,8 +743,6 @@
           </div>
 
           <div id="poly-body">
-            <div id="bx-motor-summary" class="bx-motor-strip" style="display:none;"></div>
-
             <div class="kpi-grid">
               <div class="card"><div class="card-title">Equity Polymarket</div><div class="kpi-num" id="pm-k-eq">$—</div><div class="kpi-sub" id="pm-k-break">Cash — · Abierto —</div></div>
               <div class="card"><div class="card-title">Flotante Live</div><div class="kpi-num" id="pm-k-upnl">$—</div><div class="kpi-sub" id="pm-k-open-cnt">0 contratos</div></div>
@@ -1903,6 +1899,7 @@
     if (key.includes("SPOTFADE_BITHUMB") || k.includes("BITHUMB")) return "BITHUMB FADE";
     if (key.includes("SPOTFADE_BINANCE") || k.includes("BINANCE")) return "BINANCE FADE";
     if (key.includes("SPOTFADE_COINBASE") || k.includes("COINBASE")) return "COINBASE FADE";
+    if (key.includes("PERP_DELIST") || k.includes("PERP_DELIST")) return "PERP DELIST 47M";
     if (key.includes("DELIST")) return "DELISTING";
     if (key.includes("H6_LAUNCHPOOL") || k.includes("LAUNCHPOOL")) return "LAUNCHPOOL";
     if (key.includes("H57_IGNITION") || k.includes("IGNITION")) return "VOL IGNITION";
@@ -1930,12 +1927,12 @@
     return `<span class="b-motor ${bxMotorClass(motor, lbl)}">${lbl}</span>`;
   }
 
-  function bxFilterByMotor(motorLabel) {
-    hiBxStratFilter = (hiBxStratFilter === motorLabel) ? "all" : motorLabel;
-    document.querySelectorAll("#hi-bxstr-pills .pill").forEach(x => x.classList.toggle("active", x.dataset.bxs === hiBxStratFilter));
+  window.bxFilterByMotor = function bxFilterByMotor(motorLabel) {
+    histStratFilter = (histStratFilter === motorLabel) ? "all" : motorLabel;
+    document.querySelectorAll("#hi-bxstr-pills .pill").forEach(x => x.classList.toggle("active", x.dataset.bxs === histStratFilter));
     renderBingxOverview();
     renderHistory();
-  }
+  };
 
   function renderBingxOverview() {
     const h = STATE.bingx;
@@ -1999,6 +1996,7 @@
     eEl.textContent = `${fmtUsd(st.expectancy || 0, true)}/tr`; eEl.className = cls(st.expectancy || 0);
 
     document.getElementById("bx-ord-tag").textContent = `${orders.length} órdenes`;
+    const activeBxFilter = (activeAccount === "bingx" && histStratFilter && histStratFilter !== "all") ? histStratFilter : "all";
     const mSumEl = document.getElementById("bx-motor-summary");
     if (mSumEl) {
       const mMap = {};
@@ -2020,7 +2018,7 @@
         mSumEl.innerHTML = mList.map(m => {
           const wr = m.n > 0 ? (m.w / m.n * 100.0).toFixed(1) + "%" : "—";
           const pct = eq > 0 ? (m.pnl / eq * 100.0) : 0;
-          const act = hiBxStratFilter === m.label ? " active" : "";
+          const act = activeBxFilter === m.label ? " active" : "";
           return `<div class="bx-motor-chip${act}" onclick="bxFilterByMotor('${m.label}')">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
               ${bxMotorBadge(m.motor, m.label)}
@@ -2037,8 +2035,8 @@
       }
     }
 
-    const posFiltered = (hiBxStratFilter && hiBxStratFilter !== "all")
-      ? positions.filter(p => bxMotorDisplayLabel(p.motor, p.motor_label || p.strategy || "FR6") === hiBxStratFilter)
+    const posFiltered = activeBxFilter !== "all"
+      ? positions.filter(p => bxMotorDisplayLabel(p.motor, p.motor_label || p.strategy || "FR6") === activeBxFilter)
       : positions;
 
     document.getElementById("bx-pos-body").innerHTML = posFiltered.length ? posFiltered.map(p => {
@@ -2064,13 +2062,13 @@
 
     const cMap = {};
     for (const t of closed) {
-      const k = bxBrkMode === "strats" ? (t.strategy || "FR6 30M") : String(t.symbol || "").replace("-USDT", "");
+      const k = bxBrkMode === "strats" ? bxMotorDisplayLabel(t.motor, t.motor_label || t.strategy || "FR6") : String(t.symbol || "").replace("-USDT", "");
       if (!cMap[k]) cMap[k] = { name: k, pnl: 0, n: 0 };
       cMap[k].pnl += Number(t.pnl || 0); cMap[k].n += 1;
     }
     if (bxBrkMode === "strats") {
       for (const p of positions) {
-        const k = p.strategy || "FR6 30M";
+        const k = bxMotorDisplayLabel(p.motor, p.motor_label || p.strategy || "FR6");
         if (!cMap[k]) cMap[k] = { name: k, pnl: 0, n: 0 };
         cMap[k].pnl += Number(p.upnl || 0); cMap[k].n += 1;
       }
@@ -2993,7 +2991,7 @@
 
     // --- Drawdown debajo ---
     if (!ddChart) ddChart = LightweightCharts.createChart(del, EQ_CHART_OPTS);
-    const ddVisible = visibleKeys.filter(k => curves[k === "total" ? "total" : (curves.byStrat[k] || [])].length);
+    const ddVisible = visibleKeys.filter(k => (k === "total" ? curves.total : (curves.byStrat[k] || [])).length);
     Object.keys(ddSeriesMap).forEach(k => { if (!ddVisible.includes(k)) { try { ddChart.removeSeries(ddSeriesMap[k]); } catch (_) {} delete ddSeriesMap[k]; } });
     ddVisible.forEach(k => {
       const pts = k === "total" ? curves.total : curves.byStrat[k];
@@ -3112,13 +3110,17 @@
             col4: t.strategy || "V2 4H", col5: `${fmtPx(t.entry_px)} -> ${fmtPx(t.exit_px)}`, pnl: t.pnl || 0,
           }))
         : activeAccount === "bingx"
-          ? (STATE.bingx?.closed_trades || []).map(t => ({
-              ts: t.ts, sym: String(t.symbol || "").replace("-USDT", ""), side: t.side,
-              strat: t.strategy || "FR6 30M", fee: 0,
-              col4: t.strategy || "FR6 30M",
-              col5: `${fmtPxAlt(t.entry_px)} -> ${fmtPxAlt(t.exit_px)}`,
-              pnl: Number(t.pnl || 0),
-            }))
+          ? (STATE.bingx?.closed_trades || []).map(t => {
+              const mLbl = bxMotorDisplayLabel(t.motor, t.motor_label || t.strategy || "FR6");
+              return {
+                ts: t.ts, sym: String(t.symbol || "").replace("-USDT", ""), side: t.side,
+                motor: t.motor || "",
+                strat: mLbl, fee: 0,
+                col4: mLbl,
+                col5: `${fmtPxAlt(t.entry_px)} -> ${fmtPxAlt(t.exit_px)}`,
+                pnl: Number(t.pnl || 0),
+              };
+            })
           : groupClosedTrades(STATE.fills).map(g => {
             const st = hlTag || g.strat;
             return {
@@ -3421,7 +3423,7 @@
   }));
   document.querySelectorAll("#hi-bxstr-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hi-bxstr-pills .pill").forEach(x => x.classList.remove("active"));
-    b.classList.add("active"); histStratFilter = b.dataset.bxs; renderHistory();
+    b.classList.add("active"); histStratFilter = b.dataset.bxs; renderBingxOverview(); renderHistory();
   }));
   document.querySelectorAll("#hi-res-pills .pill").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#hi-res-pills .pill").forEach(x => x.classList.remove("active"));
