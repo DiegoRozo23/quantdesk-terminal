@@ -1010,16 +1010,16 @@
               </div>
               <div class="pills" id="hi-bxstr-pills" style="display:none;">
                 <button class="pill active" data-bxs="all">Todas</button>
-                <button class="pill" data-bxs="FR6">FR6</button>
-                <button class="pill" data-bxs="FR6 EXCL">FR6 EXCL</button>
+                <button class="pill" data-bxs="FUNDING RESET">FUNDING RESET</button>
+                <button class="pill" data-bxs="FUNDING EXCL">FUNDING EXCL</button>
                 <button class="pill" data-bxs="UPBIT FADE">UPBIT FADE</button>
                 <button class="pill" data-bxs="BITHUMB FADE">BITHUMB FADE</button>
                 <button class="pill" data-bxs="BINANCE FADE">BINANCE FADE</button>
                 <button class="pill" data-bxs="COINBASE FADE">COINBASE FADE</button>
                 <button class="pill" data-bxs="DELISTING">DELISTING</button>
-                <button class="pill" data-bxs="H6 LAUNCHPOOL">H6 LAUNCHPOOL</button>
-                <button class="pill" data-bxs="H57 IGNITION">H57 IGNITION</button>
-                <button class="pill" data-bxs="H85 T2E">H85 T2E</button>
+                <button class="pill" data-bxs="LAUNCHPOOL">LAUNCHPOOL</button>
+                <button class="pill" data-bxs="VOL IGNITION">VOL IGNITION</button>
+                <button class="pill" data-bxs="TRADE2EARN FIN">TRADE2EARN FIN</button>
               </div>
               <div class="pills" id="hi-res-pills">
                 <button class="pill active" data-res="all">Todos</button>
@@ -1893,22 +1893,40 @@
     }
   }
 
+  function bxMotorDisplayLabel(motor, label) {
+    const raw = String(label || motor || "FR6").trim();
+    const k = raw.toUpperCase().replace(/\s+/g, "_");
+    const m = String(motor || "").trim().toUpperCase().replace(/\s+/g, "_");
+    const key = m || k;
+    if (key.includes("FR6_EXCL") || k.includes("FR6_EXCL") || k.includes("FUNDING_EXCL")) return "FUNDING EXCL";
+    if (key.includes("SPOTFADE_UPBIT") || k.includes("UPBIT")) return "UPBIT FADE";
+    if (key.includes("SPOTFADE_BITHUMB") || k.includes("BITHUMB")) return "BITHUMB FADE";
+    if (key.includes("SPOTFADE_BINANCE") || k.includes("BINANCE")) return "BINANCE FADE";
+    if (key.includes("SPOTFADE_COINBASE") || k.includes("COINBASE")) return "COINBASE FADE";
+    if (key.includes("DELIST")) return "DELISTING";
+    if (key.includes("H6_LAUNCHPOOL") || k.includes("LAUNCHPOOL")) return "LAUNCHPOOL";
+    if (key.includes("H57_IGNITION") || k.includes("IGNITION")) return "VOL IGNITION";
+    if (key.includes("H85_T2E") || k.includes("T2E") || k.includes("TRADE2EARN")) return "TRADE2EARN FIN";
+    if (key === "FR6" || k === "FR6" || k.startsWith("FR6_") || k.includes("FUNDING_RESET")) return "FUNDING RESET";
+    return raw;
+  }
+
   function bxMotorClass(motor, label) {
     const k = String(motor || label || "FR6").toUpperCase();
-    if (k.includes("FR6_EXCL") || k.includes("FR6 EXCL")) return "bm-fr6-excl";
+    if (k.includes("FR6_EXCL") || k.includes("FR6 EXCL") || k.includes("FUNDING EXCL")) return "bm-fr6-excl";
     if (k.includes("UPBIT")) return "bm-upbit";
     if (k.includes("BITHUMB")) return "bm-bithumb";
     if (k.includes("BINANCE")) return "bm-binance";
     if (k.includes("COINBASE")) return "bm-coinbase";
     if (k.includes("DELIST")) return "bm-delist";
-    if (k.includes("H6")) return "bm-h6";
-    if (k.includes("H57")) return "bm-h57";
-    if (k.includes("H85")) return "bm-h85";
+    if (k.includes("H6") || k.includes("LAUNCHPOOL")) return "bm-h6";
+    if (k.includes("H57") || k.includes("IGNITION")) return "bm-h57";
+    if (k.includes("H85") || k.includes("TRADE2EARN") || k.includes("T2E")) return "bm-h85";
     return "bm-fr6";
   }
 
   function bxMotorBadge(motor, label) {
-    const lbl = String(label || motor || "FR6");
+    const lbl = bxMotorDisplayLabel(motor, label);
     return `<span class="b-motor ${bxMotorClass(motor, lbl)}">${lbl}</span>`;
   }
 
@@ -1985,14 +2003,14 @@
     if (mSumEl) {
       const mMap = {};
       for (const t of closed) {
-        const lbl = t.motor_label || t.strategy || "FR6";
+        const lbl = bxMotorDisplayLabel(t.motor, t.motor_label || t.strategy || "FR6");
         if (!mMap[lbl]) mMap[lbl] = { motor: t.motor || lbl, label: lbl, n: 0, w: 0, pnl: 0, open: 0 };
         mMap[lbl].n += 1;
         if (Number(t.pnl || 0) > 0) mMap[lbl].w += 1;
         mMap[lbl].pnl += Number(t.pnl || 0);
       }
       for (const p of positions) {
-        const lbl = p.motor_label || p.strategy || "FR6";
+        const lbl = bxMotorDisplayLabel(p.motor, p.motor_label || p.strategy || "FR6");
         if (!mMap[lbl]) mMap[lbl] = { motor: p.motor || lbl, label: lbl, n: 0, w: 0, pnl: 0, open: 0 };
         mMap[lbl].open += 1;
       }
@@ -2020,11 +2038,11 @@
     }
 
     const posFiltered = (hiBxStratFilter && hiBxStratFilter !== "all")
-      ? positions.filter(p => (p.motor_label || p.strategy || "FR6") === hiBxStratFilter)
+      ? positions.filter(p => bxMotorDisplayLabel(p.motor, p.motor_label || p.strategy || "FR6") === hiBxStratFilter)
       : positions;
 
     document.getElementById("bx-pos-body").innerHTML = posFiltered.length ? posFiltered.map(p => {
-      const mLbl = p.motor_label || p.strategy || "FR6";
+      const mLbl = bxMotorDisplayLabel(p.motor, p.motor_label || p.strategy || "FR6");
       const holdTxt = p.hold_label ? ` · ${p.hold_label}` : "";
       const exitShort = p.exit_at_utc ? ` · cierre ${p.exit_at_utc.replace(" UTC", "Z")}` : "";
       const isMultiDay = p.hold_label && (p.hold_label.endsWith("d") || (p.hold_label.endsWith("h") && parseFloat(p.hold_label) >= 12));
